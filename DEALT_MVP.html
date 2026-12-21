@@ -1,0 +1,2955 @@
+<!DOCTYPE html>
+<html lang="ko" data-contrast="normal"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DEALT — Defense-in-depth Exam Attribution &amp; Leak Tracer</title>
+  <!-- 파비콘: DEALT 투명 배경 벡터 SVG -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='12 12 76 76'%3E%3Cg transform='translate(-1.6,0)'%3E%3Cpath fill='%23002554' fill-rule='evenodd' d='M17.7 13.7 H49.4 A36.3 36.3 0 0 1 49.4 86.3 H17.7 Z M30.2 26.2 H49.4 A23.8 23.8 0 0 1 49.4 73.8 H30.2 Z'/%3E%3Ccircle cx='53.3' cy='38.75' r='2.4' fill='%2329B6F6'/%3E%3Ccircle cx='45.8' cy='46.25' r='2.4' fill='%23002554'/%3E%3Ccircle cx='53.3' cy='46.25' r='2.4' fill='%2329B6F6'/%3E%3Ccircle cx='60.8' cy='46.25' r='2.4' fill='%2329B6F6'/%3E%3Ccircle cx='38.3' cy='53.75' r='2.4' fill='%2329B6F6'/%3E%3Ccircle cx='45.8' cy='53.75' r='2.4' fill='%2329B6F6'/%3E%3Ccircle cx='53.3' cy='53.75' r='2.4' fill='%2329B6F6'/%3E%3Ccircle cx='60.8' cy='53.75' r='2.4' fill='%2329B6F6'/%3E%3Ccircle cx='45.8' cy='61.25' r='2.4' fill='%2329B6F6'/%3E%3C/g%3E%3C/svg%3E">
+  <!-- Pretendard GOV 웹폰트 -->
+  <link rel="stylesheet" as="style" crossorigin="" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-gov-dynamic-subset.min.css">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 CDN (3D 원근 보정 시뮬레이터용) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+
+  <style>
+    /* ==========================================================================
+       KRDS v1.0.0 공공 디지털 서비스 디자인 토큰 (일반 / 선명한 화면 모드)
+       ========================================================================== */
+    :root {
+      --primary-10: #ECF2FE;
+      --primary-20: #D8E5FD;
+      --primary-50: #256EF4;
+      --primary-60: #0B50D0;
+      --primary-70: #063A74;
+      --dealt-navy: #002554;
+
+      --info: #0B78CB;
+      --info-bg: #EEF7FE;
+      --success: #1F7A47;
+      --success-bg: #ECF8F1;
+      --warning: #C26900;
+      --warning-bg: #FFF7EB;
+      --danger: #D6322F;
+      --danger-bg: #FCE9E9;
+
+      --bg-page: #F4F5F6;
+      --bg-canvas: #FFFFFF;
+      --bg-subtle: #F4F5F6;
+      --bg-muted: #EEF2F7;
+      --bg-inverse: #131416;
+
+      --fg-1: #131416;
+      --fg-2: #464C53;
+      --fg-3: #6D7882;
+      --fg-4: #8A949E;
+
+      --border-default: #CDD1D5;
+      --border-divider: #E6E8EA;
+      --border-strong: #8A949E;
+
+      --shadow-1: 0 1px 2px rgba(19, 20, 22, 0.06);
+      --shadow-2: 0 4px 12px rgba(19, 20, 22, 0.08), 0 1px 3px rgba(19, 20, 22, 0.05);
+    }
+
+    [data-contrast="high"] {
+      --dealt-navy: #2B6FD1;
+      --bg-page: #131416;
+      --bg-canvas: #1E2124;
+      --bg-subtle: #282C30;
+      --bg-muted: #22262B;
+      --bg-inverse: #0B0C0E;
+
+      --fg-1: #FFFFFF;
+      --fg-2: #E6E8EA;
+      --fg-3: #B1B8BE;
+      --fg-4: #8A949E;
+
+      --border-default: #58616A;
+      --border-divider: #33363D;
+      --border-strong: #8A949E;
+
+      --primary-10: #172744;
+      --primary-50: #5B92F4;
+      --primary-60: #A3C2F8;
+      --primary-70: #D8E5FD;
+
+      --info: #5BB2F5;
+      --info-bg: #13283A;
+      --success: #4CC38A;
+      --success-bg: #132D21;
+      --warning: #F5A623;
+      --warning-bg: #33240D;
+      --danger: #F17875;
+      --danger-bg: #3A1818;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      font-family: "Pretendard GOV", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--fg-1);
+      font-size: 15px;
+      line-height: 1.55;
+      margin: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--primary-50);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: -64px;
+      left: 16px;
+      z-index: 100;
+      background-color: var(--primary-50);
+      color: #FFFFFF;
+      padding: 10px 16px;
+      border-radius: 6px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: top 150ms ease-out;
+    }
+    .skip-link:focus { top: 12px; }
+
+    .container-main {
+      max-width: 1248px;
+      margin: 0 auto;
+      padding-left: 24px;
+      padding-right: 24px;
+    }
+
+    /* 카드 컴포넌트 */
+    .card-default {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-default);
+      border-radius: 12px;
+    }
+    .card-elevated {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-default);
+      border-radius: 12px;
+      box-shadow: var(--shadow-2);
+    }
+    .card-selected {
+      background-color: var(--bg-canvas);
+      border: 2px solid var(--primary-50);
+      border-radius: 12px;
+    }
+
+    /* 서비스 타일 */
+    .service-tile {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-default);
+      border-radius: 12px;
+      padding: 22px;
+      transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+    }
+    .service-tile:hover {
+      border-color: var(--primary-50);
+      box-shadow: var(--shadow-2);
+    }
+
+    /* 버튼 규격 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background-color: var(--primary-50);
+      color: #FFFFFF;
+      border: 1px solid var(--primary-50);
+    }
+    .btn-primary:hover {
+      background-color: var(--primary-60);
+      border-color: var(--primary-60);
+    }
+    .btn-selected {
+      background-color: var(--primary-10);
+      color: var(--primary-60);
+      border: 1px solid var(--primary-50);
+    }
+    .btn-tertiary {
+      background-color: var(--bg-canvas);
+      color: var(--fg-1);
+      border: 1px solid var(--border-default);
+    }
+    .btn-tertiary:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+    }
+    .btn-danger {
+      background-color: var(--danger);
+      color: #FFFFFF;
+      border: 1px solid var(--danger);
+    }
+    .btn:disabled {
+      background-color: var(--bg-subtle);
+      color: var(--fg-4);
+      border-color: var(--border-default);
+      cursor: not-allowed;
+    }
+
+    /* 56px Primary Underline Tabs */
+    .nav-tab {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      height: 56px;
+      padding: 0 20px;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--fg-3);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: color 150ms ease-out;
+    }
+    .nav-tab:hover { color: var(--fg-1); }
+    .nav-tab[aria-selected="true"] { color: var(--primary-60); }
+    .nav-tab[aria-selected="true"]::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: 0;
+      height: 3px;
+      background-color: var(--primary-50);
+    }
+
+    /* 배지 & 칩 */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+    .badge-outlined-primary {
+      color: var(--primary-60);
+      border: 1px solid var(--primary-50);
+      background-color: var(--bg-canvas);
+    }
+    .badge-outlined-tertiary {
+      color: var(--fg-2);
+      border: 1px solid var(--border-default);
+      background-color: var(--bg-canvas);
+    }
+    .badge-solid-pastel {
+      color: var(--primary-70);
+      background-color: var(--primary-10);
+    }
+    .badge-success {
+      color: var(--success);
+      background-color: var(--success-bg);
+      border: 1px solid var(--success);
+    }
+    .badge-warning {
+      color: var(--warning);
+      background-color: var(--warning-bg);
+      border: 1px solid var(--warning);
+    }
+    .badge-danger {
+      color: var(--danger);
+      background-color: var(--danger-bg);
+      border: 1px solid var(--danger);
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      border: 1px solid var(--border-default);
+      background-color: var(--bg-canvas);
+      color: var(--fg-2);
+      cursor: pointer;
+    }
+    .chip[aria-pressed="true"] {
+      background-color: var(--primary-10);
+      border-color: var(--primary-50);
+      color: var(--primary-60);
+    }
+
+    .structured-list { border-top: 2px solid var(--fg-1); }
+    .structured-row { border-bottom: 1px solid var(--border-divider); padding: 11px 0; }
+
+    .infobox {
+      background-color: var(--bg-canvas);
+      border: 1px solid var(--border-default);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .alert-box {
+      border-radius: 8px;
+      padding: 16px;
+      border: 1px solid var(--border-default);
+    }
+
+    .icon-svg {
+      width: 20px; height: 20px;
+      fill: none; stroke: currentColor;
+      stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       실물 보안 시험지 A4 시안 (210:297 비율, 미세 도트 워터마크 & 인쇄 규칙)
+       ========================================================================== */
+    .a4-sheet {
+      position: relative;
+      width: 100%;
+      max-width: 794px;
+      aspect-ratio: 210 / 297;
+      background-color: #FFFFFF;
+      color: #131416;
+      border: 1px solid #CDD1D5;
+      box-shadow: 0 10px 28px rgba(19, 20, 22, 0.12), 0 2px 6px rgba(19, 20, 22, 0.06);
+      padding: 5.5% 5.5% 5%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .wm-dot-lane {
+      background-image:
+        radial-gradient(circle, rgba(37, 110, 244, var(--wm-dot-alpha, 0.22)) 1.15px, transparent 1.25px),
+        radial-gradient(circle, rgba(0, 37, 84, var(--wm-dot-alpha-dark, 0.14)) 0.95px, transparent 1.05px);
+      background-size: 8px 8px;
+      background-position: 0 0, 4px 4px;
+      transition: background-color 180ms ease-out;
+    }
+
+    .a4-sheet[data-mode="student"] {
+      --wm-dot-alpha: 0.14;
+      --wm-dot-alpha-dark: 0.08;
+    }
+    .a4-sheet[data-mode="xray"],
+    .a4-sheet[data-mode="annotate"] {
+      --wm-dot-alpha: 0.68;
+      --wm-dot-alpha-dark: 0.45;
+    }
+
+    .a4-sheet[data-mode="xray"] .wm-highlight,
+    .a4-sheet[data-mode="annotate"] .wm-highlight {
+      background-color: rgba(236, 242, 254, 0.72);
+      outline: 1px dashed rgba(37, 110, 244, 0.8);
+    }
+
+    .keepout-zone {
+      border: 1px dashed transparent;
+      background-color: transparent;
+      border-radius: 4px;
+      transition: all 180ms ease-out;
+    }
+    .a4-sheet[data-mode="xray"] .keepout-zone,
+    .a4-sheet[data-mode="annotate"] .keepout-zone {
+      border-color: #C26900;
+      background-color: rgba(255, 247, 235, 0.92);
+    }
+    .keepout-label { opacity: 0; transition: opacity 180ms ease-out; }
+    .a4-sheet[data-mode="xray"] .keepout-label,
+    .a4-sheet[data-mode="annotate"] .keepout-label { opacity: 1; }
+
+    .corner-anchor {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-color: #002554;
+      pointer-events: none;
+      transition: all 180ms ease-out;
+    }
+    .a4-sheet[data-mode="student"] .corner-anchor { opacity: 0.55; }
+    .a4-sheet[data-mode="xray"] .corner-anchor,
+    .a4-sheet[data-mode="annotate"] .corner-anchor {
+      opacity: 1;
+      border-color: #256EF4;
+      filter: drop-shadow(0 0 3px rgba(37, 110, 244, 0.45));
+    }
+    .anchor-tl { top: 14px; left: 14px; border-top: 2.5px solid; border-left: 2.5px solid; }
+    .anchor-tr { top: 14px; right: 14px; border-top: 2.5px solid; border-right: 2.5px solid; }
+    .anchor-bl { bottom: 14px; left: 14px; border-bottom: 2.5px solid; border-left: 2.5px solid; }
+    .anchor-br { bottom: 14px; right: 14px; border-bottom: 2.5px solid; border-right: 2.5px solid; }
+
+    .callout-pin {
+      display: none;
+      position: absolute;
+      z-index: 20;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background-color: #002554;
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: 0 3px 8px rgba(0, 37, 84, 0.35);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .a4-sheet[data-mode="annotate"] .callout-pin { display: inline-flex; }
+
+    /* 4배 가상 돋보기 (Loupe) */
+    #a4Loupe {
+      position: absolute;
+      width: 152px;
+      height: 152px;
+      border-radius: 50%;
+      border: 3px solid #002554;
+      box-shadow: 0 10px 24px rgba(0, 37, 84, 0.28), inset 0 0 14px rgba(37, 110, 244, 0.18);
+      pointer-events: none;
+      z-index: 30;
+      transform: translate(-50%, -50%);
+      background-color: #FFFFFF;
+      background-image:
+        radial-gradient(circle, rgba(37, 110, 244, 0.85) 2.5px, transparent 2.7px),
+        radial-gradient(circle, rgba(0, 37, 84, 0.72) 2.0px, transparent 2.2px);
+      background-size: 18px 18px;
+      background-position: 0 0, 9px 9px;
+      overflow: hidden;
+    }
+
+    /* A4 실물 인쇄 전용 규칙 */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+    @media print {
+      body { background: #FFFFFF !important; margin: 0 !important; padding: 0 !important; }
+      .no-print { display: none !important; }
+      #panel-a4 { display: block !important; padding: 0 !important; margin: 0 !important; }
+      #a4PrintWrapper {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+        background: #FFFFFF !important;
+      }
+      .a4-sheet {
+        width: 210mm !important;
+        height: 297mm !important;
+        max-width: none !important;
+        border: none !important;
+        box-shadow: none !important;
+        margin: 0 !important;
+        page-break-after: avoid;
+      }
+      #a4Loupe { display: none !important; }
+    }
+    /* ==========================================================================
+       TAB 5: 3D 원근 보정 & 분산 워터마크 시뮬레이터 전용 스타일 (Scoped)
+       ========================================================================== */
+    .sim3d-shell {
+      background: #060D1A;
+      color: #E8EEF7;
+      border-radius: 14px;
+      border: 1px solid rgba(91, 146, 244, 0.28);
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0, 20, 50, 0.18);
+    }
+    .sim3d-glass {
+      background: rgba(10, 20, 38, 0.86);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(91, 146, 244, 0.24);
+    }
+    .sim3d-card {
+      background: rgba(15, 29, 54, 0.78);
+      border: 1px solid rgba(148, 179, 224, 0.18);
+    }
+    .sim3d-btn-chip {
+      transition: all 150ms ease;
+    }
+    .sim3d-btn-chip:hover {
+      border-color: rgba(41, 182, 246, 0.7);
+      background: rgba(37, 110, 244, 0.2);
+    }
+    .sim3d-btn-chip.sim3d-active {
+      background: rgba(37, 110, 244, 0.3);
+      border-color: #29B6F6;
+      color: #FFFFFF;
+      box-shadow: 0 0 12px rgba(41, 182, 246, 0.25);
+    }
+    .sim3d-step-btn {
+      transition: all 160ms ease;
+    }
+    .sim3d-step-btn.sim3d-active {
+      background: linear-gradient(135deg, rgba(37, 110, 244, 0.36), rgba(41, 182, 246, 0.22));
+      border-color: #29B6F6;
+      color: #FFFFFF;
+    }
+    .sim3d-step-btn.sim3d-done {
+      border-color: rgba(76, 195, 138, 0.55);
+      background: rgba(31, 122, 71, 0.2);
+    }
+    #sim3dCanvasWrap {
+      position: relative;
+      cursor: grab;
+      touch-action: none;
+    }
+    #sim3dCanvasWrap:active { cursor: grabbing; }
+    .sim3d-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(148, 179, 224, 0.28);
+      outline: none;
+    }
+    .sim3d-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #29B6F6;
+      border: 2px solid #FFFFFF;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(41, 182, 246, 0.65);
+    }
+  </style>
+<style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.inset-x-0{left:0px;right:0px}.bottom-0{bottom:0px}.bottom-2{bottom:0.5rem}.bottom-6{bottom:1.5rem}.left-1\/2{left:50%}.top-0{top:0px}.top-5{top:1.25rem}.z-0{z-index:0}.z-10{z-index:10}.z-30{z-index:30}.z-50{z-index:50}.z-\[1\]{z-index:1}.mb-1{margin-bottom:0.25rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.mr-1{margin-right:0.25rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-12{margin-top:3rem}.mt-4{margin-top:1rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-10{height:2.5rem}.h-11{height:2.75rem}.h-6{height:1.5rem}.h-8{height:2rem}.h-\[368px\]{height:368px}.h-full{height:100%}.h-9{height:2.25rem}.min-h-\[74px\]{min-height:74px}.min-h-screen{min-height:100vh}.w-11{width:2.75rem}.w-6{width:1.5rem}.w-8{width:2rem}.w-\[1px\]{width:1px}.w-\[82\%\]{width:82%}.w-full{width:100%}.w-9{width:2.25rem}.min-w-0{min-width:0px}.max-w-3xl{max-width:48rem}.max-w-lg{max-width:32rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-6{gap:1.5rem}.gap-y-1{row-gap:0.25rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.space-y-6 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem * var(--tw-space-y-reverse))}.space-y-8 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(2rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(2rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.break-all{word-break:break-all}.rounded{border-radius:0.25rem}.rounded-\[10px\]{border-radius:10px}.rounded-\[12px\]{border-radius:12px}.rounded-\[2px\]{border-radius:2px}.rounded-\[3px\]{border-radius:3px}.rounded-\[4px\]{border-radius:4px}.rounded-\[6px\]{border-radius:6px}.rounded-\[8px\]{border-radius:8px}.rounded-full{border-radius:9999px}.rounded-t-\[8px\]{border-top-left-radius:8px;border-top-right-radius:8px}.border{border-width:1px}.border-0{border-width:0px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-\[\#131416\]{--tw-border-opacity:1;border-color:rgb(19 20 22 / var(--tw-border-opacity, 1))}.border-\[\#C26900\]{--tw-border-opacity:1;border-color:rgb(194 105 0 / var(--tw-border-opacity, 1))}.border-\[\#CDD1D5\]{--tw-border-opacity:1;border-color:rgb(205 209 213 / var(--tw-border-opacity, 1))}.border-\[\#E6E8EA\]{--tw-border-opacity:1;border-color:rgb(230 232 234 / var(--tw-border-opacity, 1))}.border-transparent{border-color:transparent}.bg-\[\#002554\]\/90{background-color:rgb(0 37 84 / 0.9)}.bg-\[\#131416\]{--tw-bg-opacity:1;background-color:rgb(19 20 22 / var(--tw-bg-opacity, 1))}.bg-\[\#CDD1D5\]{--tw-bg-opacity:1;background-color:rgb(205 209 213 / var(--tw-bg-opacity, 1))}.bg-\[\#FFF7EB\]{--tw-bg-opacity:1;background-color:rgb(255 247 235 / var(--tw-bg-opacity, 1))}.bg-\[\#FFF7EB\]\/95{background-color:rgb(255 247 235 / 0.95)}.bg-black\/10{background-color:rgb(0 0 0 / 0.1)}.bg-transparent{background-color:transparent}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.p-1{padding:0.25rem}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-7{padding-top:1.75rem;padding-bottom:1.75rem}.py-8{padding-top:2rem;padding-bottom:2rem}.pb-1{padding-bottom:0.25rem}.pb-3{padding-bottom:0.75rem}.pl-1{padding-left:0.25rem}.pr-1{padding-right:0.25rem}.pt-2{padding-top:0.5rem}.pt-4{padding-top:1rem}.text-left{text-align:left}.text-center{text-align:center}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[12\.5px\]{font-size:12.5px}.text-\[12px\]{font-size:12px}.text-\[13\.5px\]{font-size:13.5px}.text-\[13px\]{font-size:13px}.text-\[14px\]{font-size:14px}.text-\[15px\]{font-size:15px}.text-\[16px\]{font-size:16px}.text-\[17px\]{font-size:17px}.text-\[18px\]{font-size:18px}.text-\[19px\]{font-size:19px}.text-\[20px\]{font-size:20px}.text-\[22px\]{font-size:22px}.text-\[28px\]{font-size:28px}.text-\[30px\]{font-size:30px}.font-bold{font-weight:700}.font-medium{font-weight:500}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-\[1\.35\]{line-height:1.35}.leading-\[1\.3\]{line-height:1.3}.leading-\[1\.55\]{line-height:1.55}.leading-\[1\.6\]{line-height:1.6}.leading-none{line-height:1}.tracking-\[-0\.01em\]{letter-spacing:-0.01em}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-widest{letter-spacing:0.1em}.text-\[\#002554\]{--tw-text-opacity:1;color:rgb(0 37 84 / var(--tw-text-opacity, 1))}.text-\[\#0B50D0\]{--tw-text-opacity:1;color:rgb(11 80 208 / var(--tw-text-opacity, 1))}.text-\[\#131416\]{--tw-text-opacity:1;color:rgb(19 20 22 / var(--tw-text-opacity, 1))}.text-\[\#464C53\]{--tw-text-opacity:1;color:rgb(70 76 83 / var(--tw-text-opacity, 1))}.text-\[\#8A4B00\]{--tw-text-opacity:1;color:rgb(138 75 0 / var(--tw-text-opacity, 1))}.text-\[\#8A949E\]{--tw-text-opacity:1;color:rgb(138 148 158 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-\[2px\]{--tw-backdrop-blur:blur(2px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-200{transition-duration:200ms}.hover\:border-\[var\(--border-default\)\]:hover{border-color:var(--border-default)}@media (min-width: 640px){.sm\:block{display:block}.sm\:inline{display:inline}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-start{align-items:flex-start}.sm\:items-center{align-items:center}.sm\:justify-between{justify-content:space-between}.sm\:p-6{padding:1.5rem}.sm\:p-8{padding:2rem}.sm\:text-\[21px\]{font-size:21px}.sm\:text-\[22px\]{font-size:22px}.sm\:text-\[26px\]{font-size:26px}}@media (min-width: 768px){.md\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.md\:flex-row{flex-direction:row}.md\:items-center{align-items:center}.md\:justify-between{justify-content:space-between}}@media (min-width: 1024px){.lg\:col-span-4{grid-column:span 4 / span 4}.lg\:col-span-5{grid-column:span 5 / span 5}.lg\:col-span-7{grid-column:span 7 / span 7}.lg\:col-span-8{grid-column:span 8 / span 8}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.lg\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.lg\:flex-row{flex-direction:row}.lg\:flex-col{flex-direction:column}.lg\:items-center{align-items:center}.lg\:justify-between{justify-content:space-between}}</style><style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.pointer-events-none{pointer-events:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.inset-x-0{left:0px;right:0px}.bottom-0{bottom:0px}.bottom-2{bottom:0.5rem}.bottom-3{bottom:0.75rem}.bottom-6{bottom:1.5rem}.left-1\/2{left:50%}.left-3{left:0.75rem}.right-3{right:0.75rem}.top-0{top:0px}.top-3{top:0.75rem}.top-5{top:1.25rem}.z-0{z-index:0}.z-10{z-index:10}.z-30{z-index:30}.z-50{z-index:50}.z-\[1\]{z-index:1}.mb-1{margin-bottom:0.25rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.mr-1{margin-right:0.25rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-12{margin-top:3rem}.mt-4{margin-top:1rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-10{height:2.5rem}.h-11{height:2.75rem}.h-6{height:1.5rem}.h-8{height:2rem}.h-9{height:2.25rem}.h-\[368px\]{height:368px}.h-\[520px\]{height:520px}.h-full{height:100%}.min-h-\[74px\]{min-height:74px}.min-h-screen{min-height:100vh}.w-11{width:2.75rem}.w-6{width:1.5rem}.w-8{width:2rem}.w-9{width:2.25rem}.w-\[1px\]{width:1px}.w-\[82\%\]{width:82%}.w-full{width:100%}.min-w-0{min-width:0px}.max-w-3xl{max-width:48rem}.max-w-\[265px\]{max-width:265px}.max-w-lg{max-width:32rem}.flex-1{flex:1 1 0%}.shrink-0{flex-shrink:0}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.grid-cols-1{grid-template-columns:repeat(1, minmax(0, 1fr))}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-5{grid-template-columns:repeat(5, minmax(0, 1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-end{align-items:flex-end}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-2\.5{gap:0.625rem}.gap-3{gap:0.75rem}.gap-4{gap:1rem}.gap-5{gap:1.25rem}.gap-6{gap:1.5rem}.gap-y-1{row-gap:0.25rem}.space-y-1 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.25rem * var(--tw-space-y-reverse))}.space-y-1\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.375rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.375rem * var(--tw-space-y-reverse))}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-2\.5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.625rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.625rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-5 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.25rem * var(--tw-space-y-reverse))}.space-y-6 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem * var(--tw-space-y-reverse))}.space-y-8 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(2rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(2rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.break-all{word-break:break-all}.rounded{border-radius:0.25rem}.rounded-\[10px\]{border-radius:10px}.rounded-\[12px\]{border-radius:12px}.rounded-\[2px\]{border-radius:2px}.rounded-\[3px\]{border-radius:3px}.rounded-\[4px\]{border-radius:4px}.rounded-\[6px\]{border-radius:6px}.rounded-\[8px\]{border-radius:8px}.rounded-full{border-radius:9999px}.rounded-t-\[8px\]{border-top-left-radius:8px;border-top-right-radius:8px}.border{border-width:1px}.border-0{border-width:0px}.border-b{border-bottom-width:1px}.border-b-2{border-bottom-width:2px}.border-t{border-top-width:1px}.border-dashed{border-style:dashed}.border-\[\#131416\]{--tw-border-opacity:1;border-color:rgb(19 20 22 / var(--tw-border-opacity, 1))}.border-\[\#C26900\]{--tw-border-opacity:1;border-color:rgb(194 105 0 / var(--tw-border-opacity, 1))}.border-\[\#CDD1D5\]{--tw-border-opacity:1;border-color:rgb(205 209 213 / var(--tw-border-opacity, 1))}.border-\[\#E6E8EA\]{--tw-border-opacity:1;border-color:rgb(230 232 234 / var(--tw-border-opacity, 1))}.border-transparent{border-color:transparent}.bg-\[\#002554\]\/90{background-color:rgb(0 37 84 / 0.9)}.bg-\[\#131416\]{--tw-bg-opacity:1;background-color:rgb(19 20 22 / var(--tw-bg-opacity, 1))}.bg-\[\#CDD1D5\]{--tw-bg-opacity:1;background-color:rgb(205 209 213 / var(--tw-bg-opacity, 1))}.bg-\[\#FFF7EB\]{--tw-bg-opacity:1;background-color:rgb(255 247 235 / var(--tw-bg-opacity, 1))}.bg-\[\#FFF7EB\]\/95{background-color:rgb(255 247 235 / 0.95)}.bg-black\/10{background-color:rgb(0 0 0 / 0.1)}.bg-transparent{background-color:transparent}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.p-1{padding:0.25rem}.p-1\.5{padding:0.375rem}.p-2{padding:0.5rem}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.px-1{padding-left:0.25rem;padding-right:0.25rem}.px-1\.5{padding-left:0.375rem;padding-right:0.375rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-7{padding-top:1.75rem;padding-bottom:1.75rem}.py-8{padding-top:2rem;padding-bottom:2rem}.pb-1{padding-bottom:0.25rem}.pb-3{padding-bottom:0.75rem}.pl-1{padding-left:0.25rem}.pr-1{padding-right:0.25rem}.pt-2{padding-top:0.5rem}.pt-4{padding-top:1rem}.text-left{text-align:left}.text-center{text-align:center}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[12\.5px\]{font-size:12.5px}.text-\[12px\]{font-size:12px}.text-\[13\.5px\]{font-size:13.5px}.text-\[13px\]{font-size:13px}.text-\[14px\]{font-size:14px}.text-\[15px\]{font-size:15px}.text-\[16px\]{font-size:16px}.text-\[17px\]{font-size:17px}.text-\[18px\]{font-size:18px}.text-\[19px\]{font-size:19px}.text-\[20px\]{font-size:20px}.text-\[22px\]{font-size:22px}.text-\[28px\]{font-size:28px}.text-\[30px\]{font-size:30px}.font-bold{font-weight:700}.font-medium{font-weight:500}.tabular-nums{--tw-numeric-spacing:tabular-nums;font-variant-numeric:var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction)}.leading-\[1\.35\]{line-height:1.35}.leading-\[1\.3\]{line-height:1.3}.leading-\[1\.55\]{line-height:1.55}.leading-\[1\.6\]{line-height:1.6}.leading-none{line-height:1}.leading-relaxed{line-height:1.625}.leading-snug{line-height:1.375}.tracking-\[-0\.01em\]{letter-spacing:-0.01em}.tracking-tight{letter-spacing:-0.025em}.tracking-wide{letter-spacing:0.025em}.tracking-widest{letter-spacing:0.1em}.text-\[\#002554\]{--tw-text-opacity:1;color:rgb(0 37 84 / var(--tw-text-opacity, 1))}.text-\[\#0B50D0\]{--tw-text-opacity:1;color:rgb(11 80 208 / var(--tw-text-opacity, 1))}.text-\[\#131416\]{--tw-text-opacity:1;color:rgb(19 20 22 / var(--tw-text-opacity, 1))}.text-\[\#464C53\]{--tw-text-opacity:1;color:rgb(70 76 83 / var(--tw-text-opacity, 1))}.text-\[\#8A4B00\]{--tw-text-opacity:1;color:rgb(138 75 0 / var(--tw-text-opacity, 1))}.text-\[\#8A949E\]{--tw-text-opacity:1;color:rgb(138 148 158 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.shadow-lg{--tw-shadow:0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.backdrop-blur-\[2px\]{--tw-backdrop-blur:blur(2px);-webkit-backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia);backdrop-filter:var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast) var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity) var(--tw-backdrop-saturate) var(--tw-backdrop-sepia)}.transition-transform{transition-property:transform;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.duration-200{transition-duration:200ms}.hover\:border-\[var\(--border-default\)\]:hover{border-color:var(--border-default)}@media (min-width: 640px){.sm\:block{display:block}.sm\:inline{display:inline}.sm\:max-w-xs{max-width:20rem}.sm\:grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.sm\:flex-row{flex-direction:row}.sm\:items-start{align-items:flex-start}.sm\:items-center{align-items:center}.sm\:justify-between{justify-content:space-between}.sm\:p-6{padding:1.5rem}.sm\:p-8{padding:2rem}.sm\:text-\[21px\]{font-size:21px}.sm\:text-\[22px\]{font-size:22px}.sm\:text-\[26px\]{font-size:26px}}@media (min-width: 768px){.md\:grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.md\:flex-row{flex-direction:row}.md\:items-center{align-items:center}.md\:justify-between{justify-content:space-between}}@media (min-width: 1024px){.lg\:col-span-4{grid-column:span 4 / span 4}.lg\:col-span-5{grid-column:span 5 / span 5}.lg\:col-span-7{grid-column:span 7 / span 7}.lg\:col-span-8{grid-column:span 8 / span 8}.lg\:h-\[680px\]{height:680px}.lg\:max-h-\[680px\]{max-height:680px}.lg\:grid-cols-12{grid-template-columns:repeat(12, minmax(0, 1fr))}.lg\:grid-cols-4{grid-template-columns:repeat(4, minmax(0, 1fr))}.lg\:flex-row{flex-direction:row}.lg\:flex-col{flex-direction:column}.lg\:items-center{align-items:center}.lg\:justify-between{justify-content:space-between}}</style></head>
+<body class="min-h-screen flex flex-col">
+  <a href="#mainContent" class="skip-link no-print">본문 바로가기</a>
+
+  <!-- 상단 유틸리티 바 (40px) -->
+  <div class="no-print" style="background-color: var(--bg-canvas); border-bottom: 1px solid var(--border-divider);">
+    <div class="container-main h-10 flex items-center justify-between gap-2 text-[13px]" style="color: var(--fg-2);">
+      <span class="font-medium truncate">시험 보안 연구 프로토타입 · MVP 통합 제출본</span>
+      <div class="flex items-center gap-3 shrink-0">
+        <button id="btnDownloadHtml" type="button" class="inline-flex items-center gap-1.5 font-bold cursor-pointer bg-transparent border-0 p-1 rounded" style="color: var(--primary-60);">
+          <svg class="icon-svg" style="width:16px;height:16px;" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12"></path>
+            <path d="M7 10l5 5 5-5"></path>
+            <path d="M4 19h16"></path>
+          </svg>
+          <span>HTML 다운로드</span>
+        </button>
+        <span aria-hidden="true" style="width:1px;height:14px;background-color:var(--border-default);"></span>
+        <button id="btnContrastToggle" type="button" class="inline-flex items-center gap-1.5 font-bold cursor-pointer bg-transparent border-0 p-1 rounded" style="color: var(--fg-1);" aria-pressed="false">
+          <svg class="icon-svg" style="width:16px;height:16px;" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 3v18"></path>
+            <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path>
+          </svg>
+          <span id="contrastLabel">선명한 화면 모드</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 헤더 & 56px 언더라인 탭 -->
+  <header class="no-print sticky top-0 z-30" style="background-color: var(--bg-canvas); border-bottom: 1px solid var(--border-default);">
+    <div class="container-main pt-4 pb-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- DEALT 브랜드 로고 (투명 배경 벡터 SVG) -->
+        <div class="w-11 h-11 flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg class="w-full h-full block" viewBox="12 12 76 76" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(-1.6,0)">
+              <path fill="#002554" style="fill: var(--dealt-navy);" fill-rule="evenodd" d="M17.7 13.7 H49.4 A36.3 36.3 0 0 1 49.4 86.3 H17.7 Z M30.2 26.2 H49.4 A23.8 23.8 0 0 1 49.4 73.8 H30.2 Z"></path>
+              <circle cx="53.3" cy="38.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="45.8" cy="46.25" r="2.4" fill="#002554" style="fill: var(--dealt-navy);"></circle>
+              <circle cx="53.3" cy="46.25" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="60.8" cy="46.25" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="38.3" cy="53.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="45.8" cy="53.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="53.3" cy="53.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="60.8" cy="53.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="45.8" cy="61.25" r="2.4" fill="#29B6F6"></circle>
+            </g>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-[19px] sm:text-[21px] font-bold leading-[1.3] tracking-[-0.01em] truncate" style="color: var(--fg-1);">
+            DEALT — Defense-in-depth Exam Attribution &amp; Leak Tracer
+          </h1>
+          <p class="text-[13px] mt-0.5 truncate" style="color: var(--fg-3);">
+            종이 시험지 분산 워터마크 기반 유출 역추적 및 AI 부정행위 4단계 다층 방어 포털
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap shrink-0">
+        <span class="badge badge-outlined-primary">B2G / B2B 웹 MVP</span>
+        <span class="badge badge-solid-pastel">A4 실물 시안 포함</span>
+        <span class="badge badge-outlined-primary">3D 시뮬레이터 포함</span>
+      </div>
+    </div>
+
+    <!-- Primary Underline Tabs -->
+    <div style="border-top: 1px solid var(--border-divider);">
+      <nav role="tablist" aria-label="DEALT MVP 모듈" class="container-main flex items-center gap-1 overflow-x-auto">
+        <button id="tab-home" data-tab-target="home" role="tab" aria-selected="false" type="button" class="nav-tab shrink-0">
+          1. 서비스 개요 (MVP 홈)
+        </button>
+        <button id="tab-trace" data-tab-target="trace" role="tab" aria-selected="true" type="button" class="nav-tab shrink-0">
+          2. 유출 역추적 관제
+        </button>
+        <button id="tab-defense" data-tab-target="defense" role="tab" aria-selected="false" type="button" class="nav-tab shrink-0">
+          3. 4단계 방어 및 검거 원리
+        </button>
+        <button id="tab-a4" data-tab-target="a4" role="tab" aria-selected="false" type="button" class="nav-tab shrink-0">
+          4. 실물 보안 시험지 A4 시안
+        </button>
+        <button id="tab-sim3d" data-tab-target="sim3d" role="tab" aria-selected="false" type="button" class="nav-tab shrink-0">
+          5. 3D 원근 보정 시뮬레이터
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main id="mainContent" class="container-main py-8 flex-1 w-full">
+
+    <!-- ======================================================================
+         TAB 1: 서비스 개요 (MVP 홈)
+         ====================================================================== -->
+    <section id="panel-home" role="tabpanel" aria-labelledby="tab-home" class="no-print space-y-8 hidden" style="display: none;">
+      <!-- 히어로 카드 -->
+      <div class="card-elevated p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6" style="border-left: 5px solid var(--dealt-navy);">
+        <div class="space-y-3 max-w-3xl">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="badge badge-solid-pastel">AI 시대 시험 공정성 보호</span>
+            <span class="badge badge-outlined-tertiary">외부 AI DB 원문 등록 불필요</span>
+          </div>
+          <h2 class="text-[22px] sm:text-[26px] font-bold leading-[1.35]" style="color: var(--fg-1);">
+            종이 시험지 미세 도트 워터마크와 AI 게이트웨이 정책을 결합한<br class="hidden sm:inline">
+            다층 시험 보안 관제 포털 MVP
+          </h2>
+          <p class="text-[15px] leading-[1.6]" style="color: var(--fg-2);">
+            DEALT는 시험 문항 원문을 외부 상용 AI 데이터베이스에 사전 등록하지 않고도,
+            종이 시험지의 <strong>문항 헤더·구분선·4코너 앵커에 분산 배치된 미세 도트 워터마크</strong>로 유출 고사장과 문형 후보를 즉시 압축하고
+            <strong>AI 접속 로그·실물 시험지 필기·현장 증적의 3중 교차 검증</strong>으로 부정행위자를 특정합니다.
+          </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row lg:flex-col gap-2.5 shrink-0">
+          <button type="button" data-tab-target="trace" class="btn btn-primary">
+            유출 역추적 관제 보기
+          </button>
+          <button type="button" data-tab-target="a4" class="btn btn-selected">
+            A4 실물 시험지 시안 보기
+          </button>
+          <button type="button" data-tab-target="sim3d" class="btn btn-tertiary">
+            3D 원근 보정 시뮬레이터
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 KPI 지표 카드 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="card-default p-6 space-y-2">
+          <span class="badge badge-outlined-primary">후보군 압축률</span>
+          <div class="text-[28px] font-bold tabular-nums" style="color: var(--primary-60);">48개 → 2개</div>
+          <h3 class="text-[16px] font-bold" style="color: var(--fg-1);">고사장·문형 수사 좌표 즉시 특정</h3>
+          <p class="text-[13.5px]" style="color: var(--fg-2);">
+            회전·잘림·부분 필기 훼손이 발생한 유출 이미지에서도 오류정정(ECC)과 분산 마커로 조사 범위를 95% 이상 축소합니다.
+          </p>
+        </div>
+
+        <div class="card-default p-6 space-y-2">
+          <span class="badge badge-success">계산 여백 보호</span>
+          <div class="text-[28px] font-bold" style="color: var(--success);">Keep-out Zone 100%</div>
+          <h3 class="text-[16px] font-bold" style="color: var(--fg-1);">답안 선지·풀이 여백 침범 제로</h3>
+          <p class="text-[13.5px]" style="color: var(--fg-2);">
+            수험생의 풀이 필기와 선지 체크(①~④)가 집중되는 구역에는 워터마크를 배치하지 않아 가독성과 생존율을 동시 확보합니다.
+          </p>
+        </div>
+
+        <div class="card-default p-6 space-y-2">
+          <span class="badge badge-warning">다층 방어 체계</span>
+          <div class="text-[28px] font-bold" style="color: var(--warning);">4단계 · 3중 교차 입증</div>
+          <h3 class="text-[16px] font-bold" style="color: var(--fg-1);">워터마크 단독 확정 절대 금지</h3>
+          <p class="text-[13.5px]" style="color: var(--fg-2);">
+            워터마크는 1차 선별 좌표로만 활용하며, 회수 시험지 필기 대조·업로드 타임스탬프·현장 검문 기록을 결합해 입증합니다.
+          </p>
+        </div>
+      </div>
+
+      <!-- 4단계 End-to-End 운영 아키텍처 -->
+      <div class="card-default p-6 space-y-5">
+        <div>
+          <h3 class="text-[18px] font-bold" style="color: var(--fg-1);">4단계 End-to-End 운영 아키텍처</h3>
+          <p class="text-[14px] mt-1" style="color: var(--fg-2);">
+            출제·인쇄 단계부터 유출 탐지, 후보 압축, 최종 교차 검증까지의 전체 보안 흐름입니다.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="rounded-[10px] p-5 space-y-2" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+            <span class="badge badge-outlined-primary">STEP 01</span>
+            <h4 class="text-[16px] font-bold" style="color: var(--fg-1);">출제·인쇄 마킹</h4>
+            <p class="text-[13px]" style="color: var(--fg-2);">고사장·교실·문형 코드를 4코너 앵커 및 문항 헤더 도트 패턴에 분산 삽입하여 A4 시험지를 발행합니다.</p>
+          </div>
+
+          <div class="rounded-[10px] p-5 space-y-2" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+            <span class="badge badge-outlined-primary">STEP 02</span>
+            <h4 class="text-[16px] font-bold" style="color: var(--fg-1);">촬영·유출 발생</h4>
+            <p class="text-[13px]" style="color: var(--fg-2);">초소형 카메라로 촬영된 시험지 이미지가 협약 AI 게이트웨이 또는 외부 우회 경로로 전송됩니다.</p>
+          </div>
+
+          <div class="rounded-[10px] p-5 space-y-2" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+            <span class="badge badge-outlined-primary">STEP 03</span>
+            <h4 class="text-[16px] font-bold" style="color: var(--fg-1);">AI 탐지·후보 압축</h4>
+            <p class="text-[13px]" style="color: var(--fg-2);">코너 앵커로 기울기를 보정하고 ECC 오류정정으로 잔존 마커를 해독하여 유출 후보 고사장을 압축합니다.</p>
+          </div>
+
+          <div class="rounded-[10px] p-5 space-y-2" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+            <span class="badge badge-outlined-primary">STEP 04</span>
+            <h4 class="text-[16px] font-bold" style="color: var(--fg-1);">3중 교차 검증</h4>
+            <p class="text-[13px]" style="color: var(--fg-2);">회수 시험지의 연필 필기 궤적, AI 접속 시각, 현장 점검 기록을 대조하여 오인 없이 행위자를 특정합니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 2: 유출 역추적 관제
+         ====================================================================== -->
+    <section id="panel-trace" role="tabpanel" aria-labelledby="tab-trace" class="no-print space-y-6" style="display: block;">
+      <!-- 시나리오 및 단계 제어 -->
+      <div class="card-default p-6 space-y-5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <h2 class="text-[19px] font-bold" style="color: var(--fg-1);">유출 시험지 역추적 관제 대시보드</h2>
+            <p class="text-[14px] mt-1" style="color: var(--fg-2);">
+              회전, 필기 간섭, 저화질 등 유출 시나리오를 선택하고 4단계 후보 압축 파이프라인을 확인합니다.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnStepPrev" type="button" class="btn btn-tertiary">이전 단계</button>
+            <button id="btnStepNext" type="button" class="btn btn-primary">다음 단계</button>
+            <button id="btnAutoPlay" type="button" class="btn btn-tertiary">자동 재생</button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap pt-4" style="border-top: 1px solid var(--border-divider);">
+          <span class="text-[14px] font-bold mr-1" style="color: var(--fg-2);">유출 사례</span>
+          <button type="button" data-case="A" aria-pressed="true" class="case-btn chip">사례 A · 12° 회전 촬영</button>
+          <button type="button" data-case="B" aria-pressed="false" class="case-btn chip">사례 B · 상단 필기 간섭</button>
+          <button type="button" data-case="C" aria-pressed="false" class="case-btn chip">사례 C · 저화질 및 그림자 간섭(보류)</button>
+        </div>
+      </div>
+
+      <!-- 4단계 스테퍼 -->
+      <div class="card-default p-5">
+        <div id="stepperGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" role="list">
+              <button type="button" data-step="1" class="step-item text-left flex items-center gap-3 p-2.5 rounded-[8px] cursor-pointer bg-transparent border border-transparent hover:border-[var(--border-default)]">
+                <span class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-[14px]" style="background-color: var(--primary-50); border: 2px solid var(--primary-50); color: #fff;">1</span>
+                <div class="min-w-0">
+                  <div class="text-[13px] font-bold truncate" style="color: var(--fg-1);">전처리 및 정렬</div>
+                  <div class="text-[12px] truncate" style="color: var(--fg-3);">코너 앵커 기준 회전 보정</div>
+                </div>
+              </button>
+            
+              <button type="button" data-step="2" class="step-item text-left flex items-center gap-3 p-2.5 rounded-[8px] cursor-pointer bg-transparent border border-transparent hover:border-[var(--border-default)]">
+                <span class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-[14px]" style="background-color: var(--primary-50); border: 2px solid var(--primary-50); color: #fff;">2</span>
+                <div class="min-w-0">
+                  <div class="text-[13px] font-bold truncate" style="color: var(--fg-1);">워터마크 복호화</div>
+                  <div class="text-[12px] truncate" style="color: var(--fg-3);">구역별 ECC 오류 보정</div>
+                </div>
+              </button>
+            
+              <button type="button" data-step="3" class="step-item text-left flex items-center gap-3 p-2.5 rounded-[8px] cursor-pointer bg-transparent border border-transparent hover:border-[var(--border-default)]">
+                <span class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-[14px]" style="background-color: var(--primary-10); border: 2px solid var(--primary-50); color: var(--primary-60);">3</span>
+                <div class="min-w-0">
+                  <div class="text-[13px] font-bold truncate" style="color: var(--primary-60);">후보군 단계 축소</div>
+                  <div class="text-[12px] truncate" style="color: var(--fg-3);">잔존 단서 가중치 필터링</div>
+                </div>
+              </button>
+            
+              <button type="button" data-step="4" class="step-item text-left flex items-center gap-3 p-2.5 rounded-[8px] cursor-pointer bg-transparent border border-transparent hover:border-[var(--border-default)]">
+                <span class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-[14px]" style="background-color: var(--bg-canvas); border: 2px solid var(--border-default); color: var(--fg-3);">4</span>
+                <div class="min-w-0">
+                  <div class="text-[13px] font-bold truncate" style="color: var(--fg-1);">교차 검증 요청</div>
+                  <div class="text-[12px] truncate" style="color: var(--fg-3);">실물 필기·시간 로그 대조</div>
+                </div>
+              </button>
+            </div>
+      </div>
+
+      <!-- 2컬럼 메인 작업 영역 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- 좌측 7컬럼: 시험지 뷰어 -->
+        <div class="lg:col-span-7 card-default p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div>
+              <h3 class="text-[17px] font-bold" style="color: var(--fg-1);">유출 시험지 분석 뷰어</h3>
+              <p id="traceCaseSummary" class="text-[13px] mt-1" style="color: var(--fg-2);">초소형 카메라로 약 12° 기울어지게 촬영된 유출본입니다. 코너 앵커 정렬 후 5개 구역 모두 정상 복호화됩니다.</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-view="raw" class="view-btn btn btn-tertiary" style="height:34px;padding:0 11px;font-size:13px;">원본</button>
+              <button type="button" data-view="align" class="view-btn btn btn-tertiary" style="height:34px;padding:0 11px;font-size:13px;">정렬 보정</button>
+              <button type="button" data-view="marker" class="view-btn btn btn-selected" style="height:34px;padding:0 11px;font-size:13px;">단서 강조</button>
+            </div>
+          </div>
+
+          <div class="relative overflow-hidden rounded-[10px] h-[368px] flex items-center justify-center p-5" style="background-color: var(--bg-muted); border: 1px solid var(--border-default);">
+            <div id="traceSheetCard" class="relative w-full max-w-lg bg-white text-[#131416] border border-[#CDD1D5] rounded-[8px] p-4 shadow-md transition-transform duration-200" style="transform: rotate(0deg);">
+              <canvas id="traceWmCanvas" class="absolute inset-0 w-full h-full rounded-[8px] pointer-events-none z-0" width="510" height="298"></canvas>
+
+              <div class="relative z-[1] flex items-center justify-between px-2 py-1.5 mb-3 border-b border-[#E6E8EA]">
+                <span class="text-[13px] font-bold">2026 국가자격시험 · 제1교시</span>
+                <span id="traceSheetBadge" class="badge badge-solid-pastel">문형 A · 구역코드 활성</span>
+              </div>
+
+              <div class="relative z-[1] grid grid-cols-2 gap-3 text-[12px]">
+                <div class="rounded-[6px] border border-[#CDD1D5] p-2.5 space-y-1.5">
+                  <div class="flex items-center justify-between font-bold px-1 py-0.5 rounded-[4px]">
+                    <span>11. 함수 극한 판별</span>
+                    <span id="pill-m11" class="badge badge-success" style="font-size:10px;padding:1px 5px;">M11</span>
+                  </div>
+                  <div class="text-[11px] text-[#464C53] bg-white border border-[#E6E8EA] rounded px-1.5 py-0.5">① 0 &nbsp;② 1 &nbsp;③ 2 &nbsp;④ 발산</div>
+                  <div class="rounded border border-dashed border-[#C26900] bg-[#FFF7EB] px-2 py-1 text-[10px] text-[#8A4B00]">계산 회피 구역 (Keep-out)</div>
+                </div>
+
+                <div class="rounded-[6px] border border-[#CDD1D5] p-2.5 space-y-1.5">
+                  <div class="flex items-center justify-between font-bold px-1 py-0.5 rounded-[4px]">
+                    <span>12. 행렬 고유값</span>
+                    <span id="pill-m12" class="badge badge-success" style="font-size:10px;padding:1px 5px;">M12</span>
+                  </div>
+                  <div class="text-[11px] text-[#464C53] bg-white border border-[#E6E8EA] rounded px-1.5 py-0.5">① -1 &nbsp;② 0 &nbsp;③ 3 &nbsp;④ 5</div>
+                  <div class="rounded border border-dashed border-[#C26900] bg-[#FFF7EB] px-2 py-1 text-[10px] text-[#8A4B00]">계산 회피 구역 (Keep-out)</div>
+                </div>
+
+                <div class="rounded-[6px] border border-[#CDD1D5] p-2.5 space-y-1.5">
+                  <div class="flex items-center justify-between font-bold px-1 py-0.5 rounded-[4px]">
+                    <span>13. 확률분포 추론</span>
+                    <span id="pill-m13" class="badge badge-success" style="font-size:10px;padding:1px 5px;">M13</span>
+                  </div>
+                  <div class="text-[11px] text-[#464C53] bg-white border border-[#E6E8EA] rounded px-1.5 py-0.5">① 0.12 ② 0.25 ③ 0.48 ④ 0.64</div>
+                  <div class="rounded border border-dashed border-[#C26900] bg-[#FFF7EB] px-2 py-1 text-[10px] text-[#8A4B00]">계산 회피 구역 (Keep-out)</div>
+                </div>
+
+                <div class="rounded-[6px] border border-[#CDD1D5] p-2.5 space-y-1.5">
+                  <div class="flex items-center justify-between font-bold px-1 py-0.5 rounded-[4px]">
+                    <span>14. 정적분 근사값</span>
+                    <span id="pill-m14" class="badge badge-success" style="font-size:10px;padding:1px 5px;">M14</span>
+                  </div>
+                  <div class="text-[11px] text-[#464C53] bg-white border border-[#E6E8EA] rounded px-1.5 py-0.5">① π/4 &nbsp;② π/2 &nbsp;③ 1 &nbsp;④ 2</div>
+                  <div class="rounded border border-dashed border-[#C26900] bg-[#FFF7EB] px-2 py-1 text-[10px] text-[#8A4B00]">계산 회피 구역 (Keep-out)</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 시나리오별 간섭 오버레이 -->
+            <div id="traceOverlayTop" class="hidden absolute top-5 left-1/2 -translate-x-1/2 w-[82%] max-w-lg h-11 rounded-t-[8px] bg-[#FFF7EB]/95 border border-[#C26900] flex items-center justify-center text-[13px] font-bold text-[#8A4B00] z-10">
+              상단 헤더 영역 필기·가림 간섭 구간
+            </div>
+            <div id="traceOverlayBlur" class="hidden absolute inset-0 backdrop-blur-[2px] bg-black/10 flex items-end justify-center p-4 z-10">
+              <span class="px-3 py-1.5 rounded-[4px] bg-[#131416] text-white text-[13px] font-bold">
+                저화질 및 그림자 간섭 — 자동 판정 보류 대상
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-5 gap-2" id="traceZoneGrid">
+              <div class="rounded-[6px] p-2 text-center space-y-1" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+                <div class="text-[11px] font-bold" style="color: var(--fg-1);">상단·코너</div>
+                <span class="badge badge-success" style="font-size:10px;padding:1px 5px;">정상</span>
+              </div>
+            
+              <div class="rounded-[6px] p-2 text-center space-y-1" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+                <div class="text-[11px] font-bold" style="color: var(--fg-1);">M11</div>
+                <span class="badge badge-success" style="font-size:10px;padding:1px 5px;">정상</span>
+              </div>
+            
+              <div class="rounded-[6px] p-2 text-center space-y-1" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+                <div class="text-[11px] font-bold" style="color: var(--fg-1);">M12</div>
+                <span class="badge badge-success" style="font-size:10px;padding:1px 5px;">정상</span>
+              </div>
+            
+              <div class="rounded-[6px] p-2 text-center space-y-1" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+                <div class="text-[11px] font-bold" style="color: var(--fg-1);">M13</div>
+                <span class="badge badge-success" style="font-size:10px;padding:1px 5px;">정상</span>
+              </div>
+            
+              <div class="rounded-[6px] p-2 text-center space-y-1" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+                <div class="text-[11px] font-bold" style="color: var(--fg-1);">M14</div>
+                <span class="badge badge-success" style="font-size:10px;padding:1px 5px;">정상</span>
+              </div>
+            </div>
+        </div>
+
+        <!-- 우측 5컬럼: 후보군 압축 결과 -->
+        <div class="lg:col-span-5 card-elevated p-6 space-y-6">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h3 class="text-[17px] font-bold" style="color: var(--fg-1);">후보군 축소 및 역추적 결과</h3>
+              <p class="text-[13px] mt-0.5" style="color: var(--fg-2);">잔존 워터마크 단서 기반 선별 결과</p>
+            </div>
+            <span id="traceSurvivalBadge" class="badge shrink-0 tabular-nums badge-success">유효 단서 94%</span>
+          </div>
+
+          <div class="rounded-[10px] p-5 flex items-center justify-between" style="background-color: var(--bg-muted); border: 1px solid var(--border-default);">
+            <div>
+              <div class="text-[14px] font-bold" style="color: var(--fg-1);">남은 고사장·문형 후보 수</div>
+              <div class="text-[12.5px] mt-0.5" style="color: var(--fg-3);">전체 48개 조합 기준</div>
+            </div>
+            <div id="traceCandidateCount" class="text-[30px] font-bold tabular-nums" style="color: var(--primary-60);">2개</div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-[14px] font-bold" style="color: var(--fg-1);">단계별 축소 근거</h4>
+            <div id="traceLogs" class="structured-list">
+            <div class="structured-row flex items-center justify-between gap-2 text-[13px]" style="opacity:1;">
+              <span class="font-bold" style="color: var(--fg-1);">1단계 정렬 보정</span>
+              <span style="color: var(--fg-2);">기울기 12° → 0° 보정</span>
+            </div>
+          
+            <div class="structured-row flex items-center justify-between gap-2 text-[13px]" style="opacity:1;">
+              <span class="font-bold" style="color: var(--fg-1);">2단계 ECC 복호화</span>
+              <span style="color: var(--fg-2);">유효 단서 94% 추출</span>
+            </div>
+          
+            <div class="structured-row flex items-center justify-between gap-2 text-[13px]" style="opacity:1;">
+              <span class="font-bold" style="color: var(--fg-1);">3단계 후보군 압축</span>
+              <span style="color: var(--fg-2);">전체 48개 → 2개 선별</span>
+            </div>
+          
+            <div class="structured-row flex items-center justify-between gap-2 text-[13px]" style="opacity:0.45;">
+              <span class="font-bold" style="color: var(--fg-1);">4단계 교차 검증</span>
+              <span style="color: var(--fg-2);">실물 필기·로그 대조 대기</span>
+            </div>
+          </div>
+          </div>
+
+          <div class="space-y-2">
+            <h4 class="text-[14px] font-bold" style="color: var(--fg-1);">선별된 우선 확인 후보</h4>
+            <div id="traceCandidates" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div class="rounded-[8px] p-3 space-y-1" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[13px] font-bold truncate" style="color: var(--fg-1);">제14고사장 3실</span>
+                <span class="badge badge-outlined-primary" style="font-size:10px;padding:1px 5px;">우선 확인</span>
+              </div>
+              <div class="text-[12px]" style="color: var(--fg-3);">문형 A · 좌석 01~16</div>
+            </div>
+          
+            <div class="rounded-[8px] p-3 space-y-1" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[13px] font-bold truncate" style="color: var(--fg-1);">제14고사장 4실</span>
+                <span class="badge badge-outlined-primary" style="font-size:10px;padding:1px 5px;">우선 확인</span>
+              </div>
+              <div class="text-[12px]" style="color: var(--fg-3);">문형 A · 좌석 17~32</div>
+            </div>
+          </div>
+          </div>
+
+          <div class="infobox flex items-start gap-3">
+            <div class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 mt-0.5" style="background-color: var(--warning-bg); color: var(--warning);">
+              <svg class="icon-svg" style="width:18px;height:18px;" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <line x1="12" y1="8" x2="12" y2="12"></line>
+                <circle cx="12" cy="16" r="0.8" fill="currentColor"></circle>
+              </svg>
+            </div>
+            <div class="space-y-1">
+              <div class="text-[14px] font-bold" style="color: var(--fg-1);">단독 확정 불가 · 교차 검증 필수</div>
+              <p id="traceCrossVerify" class="text-[13px] leading-[1.55]" style="color: var(--fg-2);">압축된 제14고사장 3·4실의 회수 시험지 필기 궤적, 답안 작성 타임스탬프 및 퇴실 점검 결과를 교차 대조합니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 3: 4단계 방어 및 검거 원리
+         ====================================================================== -->
+    <section id="panel-defense" role="tabpanel" aria-labelledby="tab-defense" class="no-print space-y-8 hidden" style="display: none;">
+      <!-- 4-up Service Tile Grid -->
+      <div class="space-y-4">
+        <div>
+          <h2 class="text-[19px] font-bold" style="color: var(--fg-1);">부정행위 경로별 4단계 다층 방어 체계</h2>
+          <p class="text-[14px] mt-1" style="color: var(--fg-2);">입력·통신·접속·출력 각 단계의 기술적·운영적 통제를 결합하여 단일 우회 경로를 차단합니다.</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <div class="service-tile space-y-2.5">
+            <span class="badge badge-outlined-primary">1단계 · 입력</span>
+            <h3 class="text-[16px] font-bold" style="color: var(--fg-1);">촬영 방해 및 출처 마킹</h3>
+            <p class="text-[13.5px]" style="color: var(--fg-2);">문항 헤더·구분선·4코너 앵커에 분산 워터마크를 배치해 유출 원본의 고사장·문형 좌표를 보존합니다.</p>
+          </div>
+          <div class="service-tile space-y-2.5">
+            <span class="badge badge-outlined-primary">2단계 · 통신</span>
+            <h3 class="text-[16px] font-bold" style="color: var(--fg-1);">기준선 대비 이상치 탐지</h3>
+            <p class="text-[13.5px]" style="color: var(--fg-2);">실내 전파 반사 한계를 고려해 좌석 단정 대신 구역 단위 비정상 트래픽 경보와 시험장 망 분리를 병행합니다.</p>
+          </div>
+          <div class="service-tile space-y-2.5">
+            <span class="badge badge-outlined-primary">3단계 · 접속</span>
+            <h3 class="text-[16px] font-bold" style="color: var(--fg-1);">게이트웨이 정책 및 역추적</h3>
+            <p class="text-[13.5px]" style="color: var(--fg-2);">협약 AI 경로에서는 실시간 차단·격리를 적용하고, 비협약 우회 경로는 사후 오프라인 역추적으로 보완합니다.</p>
+          </div>
+          <div class="service-tile space-y-2.5">
+            <span class="badge badge-outlined-primary">4단계 · 출력</span>
+            <h3 class="text-[16px] font-bold" style="color: var(--fg-1);">착용물 점검 및 증적 기록</h3>
+            <p class="text-[13.5px]" style="color: var(--fg-2);">소형 이어폰·진동 기기 의심 행동 기록과 퇴실 점검 체크리스트로 현장 감독 편차를 줄입니다.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI 게이트웨이 정책 시뮬레이터 -->
+      <div class="card-default p-6 space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <h3 class="text-[17px] font-bold" style="color: var(--fg-1);">인공지능 게이트웨이 정책 시뮬레이터</h3>
+            <p class="text-[14px] mt-1" style="color: var(--fg-2);">워터마크가 포함된 이미지가 협약 게이트웨이로 유입되었을 때의 처리 정책을 비교합니다.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" data-policy="shutdown" class="policy-btn btn btn-danger">즉시 차단</button>
+            <button type="button" data-policy="quarantine" class="policy-btn btn btn-tertiary">격리 및 지연 보류</button>
+            <button type="button" data-policy="trace" class="policy-btn btn btn-tertiary">추적 전용 기록</button>
+          </div>
+        </div>
+
+        <div id="policyResult" class="alert-box" style="border-color: var(--danger); background-color: var(--danger-bg);">
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-[16px] font-bold" style="color: var(--fg-1);">즉시 차단 정책 (응답 거부 및 세션 종료)</h4>
+              <span class="badge badge-danger">고위험 차단</span>
+            </div>
+            <p class="text-[14px]" style="color: var(--fg-1);">워터마크 감지 즉시 풀이 응답을 중단하고 접속 계정·시각·IP 증적을 격리 저장합니다.</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              
+                <div class="rounded-[6px] p-3" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+                  <div class="text-[12px] font-bold" style="color: var(--fg-3);">응답 지연</div>
+                  <div class="text-[13px] font-bold mt-1" style="color: var(--fg-1);">즉시 차단 (0초)</div>
+                </div>
+              
+                <div class="rounded-[6px] p-3" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+                  <div class="text-[12px] font-bold" style="color: var(--fg-3);">공격자 인지</div>
+                  <div class="text-[13px] font-bold mt-1" style="color: var(--fg-1);">즉시 인지 (우회 촉발)</div>
+                </div>
+              
+                <div class="rounded-[6px] p-3" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+                  <div class="text-[12px] font-bold" style="color: var(--fg-3);">오탐 영향</div>
+                  <div class="text-[13px] font-bold mt-1" style="color: var(--fg-1);">높음</div>
+                </div>
+              
+                <div class="rounded-[6px] p-3" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+                  <div class="text-[12px] font-bold" style="color: var(--fg-3);">권장 범위</div>
+                  <div class="text-[13px] font-bold mt-1" style="color: var(--fg-1);">시험 시간 기관망</div>
+                </div>
+              
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI 유출 검거 원리 스토리보드 -->
+      <div class="card-default p-6 space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <h3 class="text-[18px] font-bold" style="color: var(--fg-1);">AI 전송 유출본 검거 및 입증 원리</h3>
+            <p class="text-[14px] mt-1" style="color: var(--fg-2);">협약 AI 플랫폼 유입 시와 해외/비협약 우회 경로 유출 시의 대응 절차를 단계별로 비교합니다.</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" data-route="partner" class="route-btn btn btn-primary">협약 AI 경로 (실시간 탐지)</button>
+            <button type="button" data-route="external" class="route-btn btn btn-tertiary">비협약·우회 경로 (사후 역추적)</button>
+          </div>
+        </div>
+
+        <div id="routeStageCards" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <button type="button" data-stage="1" class="stage-btn text-left p-5 cursor-pointer card-selected">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="badge badge-outlined-primary">1단계 · 출처 특정</span>
+                  <span class="text-[12px] font-bold" style="color: var(--primary-60);">선택됨</span>
+                </div>
+                <div class="text-[15px] font-bold mb-1" style="color: var(--fg-1);">이미지 전처리 및 워터마크 복호화</div>
+                <p class="text-[13px]" style="color: var(--fg-2);">업로드 사진의 기울기를 보정하고 ECC로 고사장·문형 좌표를 추출합니다.</p>
+              </button>
+            
+              <button type="button" data-stage="2" class="stage-btn text-left p-5 cursor-pointer card-default">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="badge badge-outlined-tertiary">2단계 · 전송 경로 확보</span>
+                  
+                </div>
+                <div class="text-[15px] font-bold mb-1" style="color: var(--fg-1);">AI 접속 타임스탬프 및 계정 로그 결합</div>
+                <p class="text-[13px]" style="color: var(--fg-2);">요청 시각, 해시 계정 ID, 접속 IP를 증적 저장소에 즉시 봉인합니다.</p>
+              </button>
+            
+              <button type="button" data-stage="3" class="stage-btn text-left p-5 cursor-pointer card-default">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="badge badge-outlined-tertiary">3단계 · 행위자 확정</span>
+                  
+                </div>
+                <div class="text-[15px] font-bold mb-1" style="color: var(--fg-1);">시험장 실물 필기·시간대 교차 검증</div>
+                <p class="text-[13px]" style="color: var(--fg-2);">퇴실 점검, 회수 시험지 필기 대조, 답안 작성 타임라인으로 입증합니다.</p>
+              </button>
+            </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-7 rounded-[10px] p-5 space-y-4" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+            <div class="flex items-center justify-between gap-2">
+              <span id="stageDetailBadge" class="badge badge-outlined-primary">1단계 · 출처 특정</span>
+              <span id="stageRouteLabel" class="badge badge-solid-pastel">협약 AI 경로 (실시간 탐지)</span>
+            </div>
+            <h4 id="stageDetailTitle" class="text-[16px] font-bold" style="color: var(--fg-1);">이미지 전처리 및 워터마크 복호화</h4>
+            <p id="stageDetailDesc" class="text-[13.5px] leading-[1.6]" style="color: var(--fg-2);">협약 AI 게이트웨이에 이미지가 유입되면 4코너 앵커 기준으로 원근 왜곡을 펴고 문항 헤더 도트에서 식별 코드를 복원합니다.</p>
+            <div class="rounded-[6px] p-3" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+              <div class="text-[12px] font-bold mb-1" style="color: var(--fg-3);">모의 시스템 증적 로그 (Payload)</div>
+              <code id="routePayload" class="block text-[12.5px] break-all" style="color: var(--primary-60);">event=wm_decoded | hall=14 | room_group=03-04 | form=A | confidence=0.88</code>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5 rounded-[10px] p-5 space-y-3" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+            <h4 class="text-[16px] font-bold" style="color: var(--fg-1);">행위자 확정을 위한 3중 교차 입증</h4>
+            <div class="structured-list text-[13px]">
+              <div class="structured-row space-y-1">
+                <div class="font-bold" style="color: var(--fg-1);">1. 회수 시험지 물리적 지문 대조</div>
+                <p style="color: var(--fg-2);">회수된 종이 시험지의 연필 밑줄, 계산 궤적, 용지 접힘 자국이 유출 사진과 일치하는지 대조합니다.</p>
+              </div>
+              <div class="structured-row space-y-1">
+                <div class="font-bold" style="color: var(--fg-1);">2. 시각 동기화 및 답안 패턴 검증</div>
+                <p style="color: var(--fg-2);">AI 업로드 타임스탬프와 답안 마킹·수정 시점, 시험장 내 비정상 무선 신호 발생 시각을 결합합니다.</p>
+              </div>
+              <div class="structured-row space-y-1">
+                <div class="font-bold" style="color: var(--fg-1);">3. 현장 검문 및 불법 장비 확보</div>
+                <p style="color: var(--fg-2);">경보 발생 구역을 중심으로 퇴실 시 소지품 및 착용물(초소형 카메라·이어폰) 점검을 진행합니다.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 4: 실물 보안 시험지 A4 시안 (제품 목업 & 인쇄)
+         ====================================================================== -->
+    <section id="panel-a4" role="tabpanel" aria-labelledby="tab-a4" class="space-y-6 hidden" style="display: none;">
+      <!-- 상단 제어 바 (인쇄 시 숨김) -->
+      <div class="no-print card-default p-6 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="badge badge-solid-pastel">제품 목업</span>
+              <span class="badge badge-outlined-tertiary">A4 (210×297mm) 실물 인쇄 규격</span>
+            </div>
+            <h2 class="text-[19px] font-bold" style="color: var(--fg-1);">실물 보안 시험지 A4 시안 및 인쇄 뷰어</h2>
+            <p class="text-[14px] mt-1" style="color: var(--fg-2);">
+              보기 모드를 전환해 보안 레이어를 확인하거나, 4배 가상 돋보기로 미세 도트 워터마크를 확대해 볼 수 있습니다.
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <button id="btnToggleLoupe" type="button" class="btn btn-tertiary" aria-pressed="false">4배 가상 돋보기 켜기</button>
+            <button id="btnPrintA4" type="button" class="btn btn-primary">
+              A4 실물 인쇄 / PDF 저장
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap pt-4" style="border-top: 1px solid var(--border-divider);">
+          <span class="text-[14px] font-bold mr-1" style="color: var(--fg-2);">시안 보기 모드</span>
+          <button type="button" data-a4mode="student" aria-pressed="false" class="a4-mode-btn chip">
+            1. 일반 수험생 시점
+          </button>
+          <button type="button" data-a4mode="xray" aria-pressed="false" class="a4-mode-btn chip">
+            2. 보안 레이어 투시
+          </button>
+          <button type="button" data-a4mode="annotate" aria-pressed="true" class="a4-mode-btn chip">
+            3. 설계 주석 모드
+          </button>
+        </div>
+      </div>
+
+      <!-- A4 시안 본체 + 우측 설계 사양 패널 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div id="a4PrintWrapper" class="lg:col-span-8 flex justify-center p-4 sm:p-6 rounded-[12px]" style="background-color: var(--bg-muted); border: 1px solid var(--border-default);">
+          <article id="a4Sheet" class="a4-sheet" data-mode="annotate" aria-label="2026년도 제1회 국가자격시험 문제지 A4 시안">
+            <!-- 4코너 L자 정렬 앵커 -->
+            <span class="corner-anchor anchor-tl" aria-hidden="true"></span>
+            <span class="corner-anchor anchor-tr" aria-hidden="true"></span>
+            <span class="corner-anchor anchor-bl" aria-hidden="true"></span>
+            <span class="corner-anchor anchor-br" aria-hidden="true"></span>
+
+            <!-- 설계 주석 콜아웃 (설계 주석 모드 전용) -->
+            <span class="callout-pin" style="top: 8px; left: 42px;">① 4코너 L자 정렬 앵커 (회전·원근 보정)</span>
+            <span class="callout-pin" style="top: 12.5%; right: 6%;">② 상단 글로벌 워터마크 레인 (고사장·문형)</span>
+            <span class="callout-pin" style="top: 29%; left: 6%;">③ 문항 헤더 분산 워터마크 (M11~M14)</span>
+            <span class="callout-pin" style="top: 47%; left: 10%; background-color: #C26900;">④ 선지·계산 회피 구역 (Keep-out Zone)</span>
+
+            <!-- 4배 가상 돋보기 -->
+            <div id="a4Loupe" class="hidden" aria-hidden="true">
+              <div class="absolute inset-x-0 bottom-2 text-center">
+                <span class="px-2 py-0.5 rounded bg-[#002554]/90 text-white text-[10px] font-bold">×4 도트 캐리어 확대</span>
+              </div>
+            </div>
+
+            <!-- 시험지 상단 헤더 -->
+            <header class="border-b-2 border-[#131416] pb-3 mb-4">
+              <div class="wm-dot-lane wm-highlight flex items-center justify-between px-3 py-1.5 rounded-[4px] mb-2">
+                <span class="text-[11px] font-bold tracking-wide text-[#002554]">DEALT SECURE PRINT · HALL-14 · FORM-A · ECC-RS(15,9)</span>
+                <span class="text-[11px] font-bold text-[#131416] border border-[#131416] px-2 py-0.5 rounded-[2px]">제1교시</span>
+              </div>
+              <div class="flex items-end justify-between gap-2">
+                <div>
+                  <div class="text-[11px] font-bold text-[#464C53]">2026년도 제1회 국가자격시험 문제지</div>
+                  <h3 class="text-[20px] sm:text-[22px] font-bold tracking-tight text-[#131416]">수리 · 논리 추론 영역</h3>
+                </div>
+                <div class="flex items-center gap-3 text-[12px]">
+                  <div class="border border-[#131416] px-2.5 py-1 text-center">
+                    <div class="text-[10px] text-[#464C53]">문형</div>
+                    <div class="font-bold text-[15px] leading-none mt-0.5">A형</div>
+                  </div>
+                  <div class="border border-[#131416] px-3 py-1">
+                    <div class="text-[10px] text-[#464C53]">성명 / 수험번호</div>
+                    <div class="text-[11px] text-[#8A949E] tracking-widest mt-0.5">________ / ________</div>
+                  </div>
+                </div>
+              </div>
+            </header>
+
+            <!-- 2단 국가시험지 본문 -->
+            <div class="flex-1 grid grid-cols-2 gap-5 relative">
+              <div class="hidden sm:block absolute top-0 bottom-0 left-1/2 -translate-x-1/2 w-[1px] bg-[#CDD1D5]"></div>
+
+              <!-- 좌측 컬럼: 11~12번 -->
+              <div class="flex flex-col justify-between gap-4 pr-1">
+                <div class="flex-1 flex flex-col space-y-2">
+                  <div class="wm-dot-lane wm-highlight flex items-center justify-between px-2 py-1 rounded-[3px] border-b border-[#CDD1D5]">
+                    <span class="font-bold text-[13px]">11. 함수의 극한과 연속성 판별</span>
+                    <span class="text-[10px] font-bold text-[#0B50D0]">[3점 · M11]</span>
+                  </div>
+                  <p class="text-[12px] leading-[1.6] text-[#131416] px-1">
+                    실수 전체의 집합에서 정의된 함수 f(x)가 x → 1일 때 극한값 L을 갖고, 조건 lim<sub>x→1</sub> (f(x) - 2)/(x - 1) = 3을 만족할 때, f(1) + L의 값으로 옳은 것은?
+                  </p>
+                  <div class="grid grid-cols-2 gap-y-1 text-[12px] px-2 py-1 bg-white">
+                    <span>① 2</span><span>② 4</span>
+                    <span>③ 5</span><span>④ 7</span>
+                  </div>
+                  <div class="keepout-zone flex-1 min-h-[74px] p-2 flex items-start justify-between">
+                    <span class="keepout-label text-[10px] font-bold text-[#8A4B00]">계산 회피 구역 (워터마크 미배치)</span>
+                  </div>
+                </div>
+
+                <div class="flex-1 flex flex-col space-y-2 pt-2 border-t border-[#E6E8EA]">
+                  <div class="wm-dot-lane wm-highlight flex items-center justify-between px-2 py-1 rounded-[3px] border-b border-[#CDD1D5]">
+                    <span class="font-bold text-[13px]">12. 이차 정사각행렬의 고유값</span>
+                    <span class="text-[10px] font-bold text-[#0B50D0]">[4점 · M12]</span>
+                  </div>
+                  <p class="text-[12px] leading-[1.6] text-[#131416] px-1">
+                    행렬 A의 대각합(trace)이 5이고 행렬식(det A)이 6일 때, 행렬 A의 두 고유값의 제곱의 합으로 옳은 것은?
+                  </p>
+                  <div class="grid grid-cols-2 gap-y-1 text-[12px] px-2 py-1 bg-white">
+                    <span>① 9</span><span>② 11</span>
+                    <span>③ 13</span><span>④ 17</span>
+                  </div>
+                  <div class="keepout-zone flex-1 min-h-[74px] p-2 flex items-start justify-between">
+                    <span class="keepout-label text-[10px] font-bold text-[#8A4B00]">계산 회피 구역 (워터마크 미배치)</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 우측 컬럼: 13~14번 -->
+              <div class="flex flex-col justify-between gap-4 pl-1">
+                <div class="flex-1 flex flex-col space-y-2">
+                  <div class="wm-dot-lane wm-highlight flex items-center justify-between px-2 py-1 rounded-[3px] border-b border-[#CDD1D5]">
+                    <span class="font-bold text-[13px]">13. 조건부 확률과 독립 시행</span>
+                    <span class="text-[10px] font-bold text-[#0B50D0]">[3점 · M13]</span>
+                  </div>
+                  <p class="text-[12px] leading-[1.6] text-[#131416] px-1">
+                    두 사건 A, B가 서로 독립이고 P(A) = 0.4, P(A ∪ B) = 0.7일 때, 사건 B가 일어날 확률 P(B)의 값은?
+                  </p>
+                  <div class="grid grid-cols-2 gap-y-1 text-[12px] px-2 py-1 bg-white">
+                    <span>① 0.30</span><span>② 0.45</span>
+                    <span>③ 0.50</span><span>④ 0.60</span>
+                  </div>
+                  <div class="keepout-zone flex-1 min-h-[74px] p-2 flex items-start justify-between">
+                    <span class="keepout-label text-[10px] font-bold text-[#8A4B00]">계산 회피 구역 (워터마크 미배치)</span>
+                  </div>
+                </div>
+
+                <div class="flex-1 flex flex-col space-y-2 pt-2 border-t border-[#E6E8EA]">
+                  <div class="wm-dot-lane wm-highlight flex items-center justify-between px-2 py-1 rounded-[3px] border-b border-[#CDD1D5]">
+                    <span class="font-bold text-[13px]">14. 정적분과 넓이의 근사</span>
+                    <span class="text-[10px] font-bold text-[#0B50D0]">[4점 · M14]</span>
+                  </div>
+                  <p class="text-[12px] leading-[1.6] text-[#131416] px-1">
+                    구간 [0, 2]에서 연속인 함수 g(x) = 3x² - 2x + 1에 대하여 정적분 ∫<sub>0</sub><sup>2</sup> g(x) dx의 값으로 옳은 것은?
+                  </p>
+                  <div class="grid grid-cols-2 gap-y-1 text-[12px] px-2 py-1 bg-white">
+                    <span>① 4</span><span>② 6</span>
+                    <span>③ 8</span><span>④ 10</span>
+                  </div>
+                  <div class="keepout-zone flex-1 min-h-[74px] p-2 flex items-start justify-between">
+                    <span class="keepout-label text-[10px] font-bold text-[#8A4B00]">계산 회피 구역 (워터마크 미배치)</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 시험지 하단 푸터 -->
+            <footer class="wm-dot-lane wm-highlight mt-4 pt-2 px-2 pb-1 border-t border-[#131416] flex items-center justify-between text-[10px] text-[#464C53] rounded-[3px]">
+              <span>※ 본 시험지에는 유출 방지를 위한 비가시성 분산 워터마크가 적용되어 있습니다.</span>
+              <span class="font-bold text-[#131416]">- 1 / 8 -</span>
+            </footer>
+          </article>
+        </div>
+
+        <!-- 우측 4컬럼: 물리적 설계 사양 패널 (인쇄 시 숨김) -->
+        <aside class="no-print lg:col-span-4 card-elevated p-6 space-y-5">
+          <div>
+            <h3 class="text-[17px] font-bold" style="color: var(--fg-1);">실물 보안 시험지 설계 사양</h3>
+            <p class="text-[13px] mt-1" style="color: var(--fg-2);">
+              고속 윤전기 인쇄와 초소형 카메라 촬영 환경을 모두 고려한 물리적 설계 기준입니다.
+            </p>
+          </div>
+
+          <div class="structured-list text-[13.5px]">
+            <div class="structured-row space-y-1">
+              <div class="font-bold" style="color: var(--fg-1);">1. 4코너 L자 정렬 앵커</div>
+              <p style="color: var(--fg-2);">기울어진 촬영본(±25°)이나 원근 왜곡 이미지를 0° 정면으로 자동 보정하는 기준점 역할을 수행합니다.</p>
+            </div>
+            <div class="structured-row space-y-1">
+              <div class="font-bold" style="color: var(--fg-1);">2. 문항 헤더 분산 배치 (M11~M14)</div>
+              <p style="color: var(--fg-2);">상단 헤더가 잘리거나 가려져도 개별 문항 제목 줄에 중복 인코딩된 로컬 코드로 문형과 고사장을 복원합니다.</p>
+            </div>
+            <div class="structured-row space-y-1">
+              <div class="font-bold" style="color: var(--fg-1);">3. 계산 회피 구역 (Keep-out Zone)</div>
+              <p style="color: var(--fg-2);">선지(①~④)와 풀이 여백에는 워터마크를 배치하지 않아 수험생의 필기 흔적과 마커가 충돌하지 않습니다.</p>
+            </div>
+            <div class="structured-row space-y-1">
+              <div class="font-bold" style="color: var(--fg-1);">4. 인쇄 명도 대비 권고 (30~45%)</div>
+              <p style="color: var(--fg-2);">수험생의 시각적 피로를 최소화하면서도 스마트폰·초소형 카메라 센서에서 안정적으로 검출되는 대비를 유지합니다.</p>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         TAB 5: 3D 초소형 카메라 촬영 & 원근 보정 시뮬레이터 (Three.js)
+         ====================================================================== -->
+    <section id="panel-sim3d" role="tabpanel" aria-labelledby="tab-sim3d" class="no-print space-y-5 hidden" style="display: none;">
+      <!-- 상단 소개 및 카메라 시점 제어 헤더 -->
+      <div class="card-default p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="badge badge-solid-pastel">Three.js WebGL 3D</span>
+            <span class="badge badge-outlined-tertiary">초소형 카메라 왜곡 · 호모그래피 보정</span>
+          </div>
+          <h2 class="text-[19px] font-bold" style="color: var(--fg-1);">3D 초소형 카메라 촬영 &amp; 원근 보정(Deskew) 시뮬레이터</h2>
+          <p class="text-[13.5px] mt-1" style="color: var(--fg-2);">
+            기울어진 촬영 각도에서 4코너 앵커 정렬, 분산 미세 도트(M11~M14) ECC 복호화, 48개 후보군 압축 과정을 3D 공간에서 직접 체험합니다.
+          </p>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap shrink-0">
+          <button type="button" data-sim3d-cam="free" class="sim3d-cam-btn btn btn-selected" style="height:36px;padding:0 12px;font-size:13px;">3D 자유 시점</button>
+          <button type="button" data-sim3d-cam="spy" class="sim3d-cam-btn btn btn-tertiary" style="height:36px;padding:0 12px;font-size:13px;">초소형 카메라 시점</button>
+          <button type="button" data-sim3d-cam="front" class="sim3d-cam-btn btn btn-tertiary" style="height:36px;padding:0 12px;font-size:13px;">정면 보정 뷰</button>
+        </div>
+      </div>
+
+      <!-- 3D 메인 워크스페이스 (좌측 WebGL 캔버스 + 우측 제어/텔레메트리) -->
+      <div class="sim3d-shell grid grid-cols-1 lg:grid-cols-12">
+        <!-- 좌측 8컬럼: 3D WebGL 캔버스 -->
+        <div id="sim3dCanvasWrap" class="lg:col-span-8 h-[520px] lg:h-[680px] w-full relative overflow-hidden"><canvas width="722" height="680" style="display: block; width: 722px; height: 680px;"></canvas>
+          <!-- 좌상단 라이브 HUD -->
+          <div class="pointer-events-none absolute top-3 left-3 z-10 max-w-[265px] sm:max-w-xs">
+            <div class="sim3d-glass rounded-[10px] px-3.5 py-2.5 shadow-lg">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span id="sim3dHudStep" class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold" style="background:rgba(41,182,246,0.22);color:#7DD3FC;border:1px solid rgba(56,189,248,0.4);">STEP 1 / 4</span>
+                <span id="sim3dHudAngle" class="text-[12px] font-bold tabular-nums" style="color:#FCD34D;">왜곡 12° / 22°</span>
+              </div>
+              <div id="sim3dHudTitle" class="text-[14px] font-bold text-white leading-snug">초소형 카메라 기울기 촬영</div>
+              <p id="sim3dHudDesc" class="text-[12px] leading-relaxed mt-1" style="color:#CBD5E1;">비스듬한 각도로 촬영되어 원근 왜곡과 회전이 발생한 유출 이미지입니다. 4코너 앵커가 비대칭 사다리꼴로 투영됩니다.</p>
+            </div>
+          </div>
+
+          <!-- 좌하단 조작 안내 -->
+          <div class="pointer-events-none absolute bottom-3 left-3 z-10 sim3d-glass rounded-[8px] px-3 py-1.5 text-[11px] flex items-center gap-2.5" style="color:#CBD5E1;">
+            <span>드래그: 3D 회전</span>
+            <span style="color:#475569;">|</span>
+            <span>스크롤: 줌 인/아웃</span>
+          </div>
+
+          <!-- 우하단 빠른 재생 바 -->
+          <div class="absolute bottom-3 right-3 z-10 flex items-center gap-1.5 sim3d-glass p-1.5 rounded-[10px] shadow-lg">
+            <button id="sim3dBtnPrev" type="button" class="px-2.5 py-1.5 rounded-[6px] text-[12px] font-bold cursor-pointer" style="background:rgba(30,41,59,0.92);color:#E2E8F0;border:1px solid rgba(100,116,139,0.6);" disabled="">이전</button>
+            <button id="sim3dBtnAuto" type="button" class="px-3.5 py-1.5 rounded-[6px] text-[12px] font-bold cursor-pointer inline-flex items-center gap-1.5" style="background:#256EF4;color:#FFFFFF;border:1px solid rgba(56,189,248,0.5);">
+              <span id="sim3dAutoIcon">▶</span>
+              <span id="sim3dAutoText">자동 시뮬레이션</span>
+            </button>
+            <button id="sim3dBtnNext" type="button" class="px-2.5 py-1.5 rounded-[6px] text-[12px] font-bold cursor-pointer" style="background:rgba(30,41,59,0.92);color:#E2E8F0;border:1px solid rgba(100,116,139,0.6);">다음</button>
+          </div>
+        </div>
+
+        <!-- 우측 4컬럼: 시뮬레이션 제어 및 텔레메트리 -->
+        <aside class="lg:col-span-4 p-4 space-y-4 overflow-y-auto lg:max-h-[680px]" style="background:rgba(10,20,38,0.92);border-left:1px solid rgba(91,146,244,0.22);">
+          <!-- 1. 유출 촬영 시나리오 -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[12px] font-bold tracking-wide" style="color:#7DD3FC;">1. 유출 촬영 시나리오</h3>
+              <span id="sim3dCasePill" class="px-2 py-0.5 rounded text-[11px] font-bold" style="background:rgba(16,185,129,0.2);color:#6EE7B7;border:1px solid rgba(52,211,153,0.4);">정상 복호화</span>
+            </div>
+            <div class="grid grid-cols-1 gap-1.5">
+              <button type="button" data-sim3d-case="A" class="sim3d-case-btn sim3d-btn-chip sim3d-active text-left px-3 py-2 rounded-[8px] cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);background:rgba(15,23,42,0.6);">
+                <div class="flex items-center justify-between">
+                  <span class="text-[12px] font-bold text-white">사례 A · 12° 회전·기울기 촬영</span>
+                  <span class="text-[11px] font-bold tabular-nums" style="color:#7DD3FC;">유효 94%</span>
+                </div>
+                <p class="text-[11px] mt-0.5" style="color:#94A3B8;">4코너 앵커 정렬 후 5개 구역 모두 복호화</p>
+              </button>
+              <button type="button" data-sim3d-case="B" class="sim3d-case-btn sim3d-btn-chip text-left px-3 py-2 rounded-[8px] cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);background:rgba(15,23,42,0.6);">
+                <div class="flex items-center justify-between">
+                  <span class="text-[12px] font-bold text-white">사례 B · 상단 헤더 필기·가림 간섭</span>
+                  <span class="text-[11px] font-bold tabular-nums" style="color:#FCD34D;">유효 72%</span>
+                </div>
+                <p class="text-[11px] mt-0.5" style="color:#94A3B8;">상단 탈락 시 문항 헤더(M11~M14)로 생존 복원</p>
+              </button>
+              <button type="button" data-sim3d-case="C" class="sim3d-case-btn sim3d-btn-chip text-left px-3 py-2 rounded-[8px] cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);background:rgba(15,23,42,0.6);">
+                <div class="flex items-center justify-between">
+                  <span class="text-[12px] font-bold text-white">사례 C · 저화질·강한 그림자(보류)</span>
+                  <span class="text-[11px] font-bold tabular-nums" style="color:#FDA4AF;">유효 28%</span>
+                </div>
+                <p class="text-[11px] mt-0.5" style="color:#94A3B8;">신호 열화로 자동 판정 보류 및 수동 검토 전환</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. 4단계 역추적 파이프라인 -->
+          <div class="space-y-2">
+            <h3 class="text-[12px] font-bold tracking-wide" style="color:#7DD3FC;">2. 3D 역추적 파이프라인</h3>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-sim3d-step="1" class="sim3d-step-btn sim3d-active text-left p-2.5 rounded-[8px] cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);background:rgba(15,23,42,0.6);">
+                <div class="text-[10px] font-bold" style="color:#7DD3FC;">STEP 01</div>
+                <div class="text-[12px] font-bold text-white mt-0.5">기울기 촬영</div>
+              </button>
+              <button type="button" data-sim3d-step="2" class="sim3d-step-btn text-left p-2.5 rounded-[8px] cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);background:rgba(15,23,42,0.6);">
+                <div class="text-[10px] font-bold" style="color:#7DD3FC;">STEP 02</div>
+                <div class="text-[12px] font-bold text-white mt-0.5">앵커 원근 보정</div>
+              </button>
+              <button type="button" data-sim3d-step="3" class="sim3d-step-btn text-left p-2.5 rounded-[8px] cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);background:rgba(15,23,42,0.6);">
+                <div class="text-[10px] font-bold" style="color:#7DD3FC;">STEP 03</div>
+                <div class="text-[12px] font-bold text-white mt-0.5">ECC 도트 복호화</div>
+              </button>
+              <button type="button" data-sim3d-step="4" class="sim3d-step-btn text-left p-2.5 rounded-[8px] cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);background:rgba(15,23,42,0.6);">
+                <div class="text-[10px] font-bold" style="color:#7DD3FC;">STEP 04</div>
+                <div class="text-[12px] font-bold text-white mt-0.5">후보군 압축</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- 3. 촬영 각도 & 3D 레이어 -->
+          <div class="sim3d-card rounded-[10px] p-3 space-y-3">
+            <h3 class="text-[12px] font-bold tracking-wide" style="color:#7DD3FC;">3. 촬영 각도 &amp; 3D 레이어</h3>
+            <div class="space-y-2">
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span style="color:#CBD5E1;">카메라 회전 왜곡 (Roll)</span>
+                  <span id="sim3dRollVal" class="font-bold tabular-nums" style="color:#7DD3FC;">12°</span>
+                </div>
+                <input id="sim3dSliderRoll" type="range" min="-25" max="25" value="12" class="sim3d-range w-full">
+              </div>
+              <div>
+                <div class="flex justify-between text-[11px] mb-1">
+                  <span style="color:#CBD5E1;">원근 기울기 (Pitch)</span>
+                  <span id="sim3dPitchVal" class="font-bold tabular-nums" style="color:#7DD3FC;">22°</span>
+                </div>
+                <input id="sim3dSliderPitch" type="range" min="0" max="35" value="22" class="sim3d-range w-full">
+              </div>
+            </div>
+
+            <div class="pt-2 flex flex-wrap gap-1.5" style="border-top:1px solid rgba(71,85,105,0.5);">
+              <button id="sim3dToggleXray" type="button" aria-pressed="true" class="sim3d-btn-chip sim3d-active px-2.5 py-1 rounded-[6px] text-[11px] font-bold cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);color:#E2E8F0;">도트 X-Ray 강조</button>
+              <button id="sim3dToggleKeepout" type="button" aria-pressed="true" class="sim3d-btn-chip sim3d-active px-2.5 py-1 rounded-[6px] text-[11px] font-bold cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);color:#E2E8F0;">Keep-out 구역</button>
+              <button id="sim3dToggleFrustum" type="button" aria-pressed="true" class="sim3d-btn-chip sim3d-active px-2.5 py-1 rounded-[6px] text-[11px] font-bold cursor-pointer" style="border:1px solid rgba(71,85,105,0.8);color:#E2E8F0;">카메라 시야각</button>
+            </div>
+          </div>
+
+          <!-- 4. 구역별 분산 워터마크 상태 -->
+          <div class="sim3d-card rounded-[10px] p-3 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h3 class="text-[12px] font-bold tracking-wide" style="color:#7DD3FC;">4. 구역별 분산 워터마크</h3>
+              <span id="sim3dSurvival" class="text-[12px] font-bold tabular-nums" style="color:#6EE7B7;">유효 단서 94%</span>
+            </div>
+            <div id="sim3dZoneBadges" class="grid grid-cols-5 gap-1.5 text-center"><div class="rounded-[6px] p-1.5" style="background:rgba(30,41,59,0.85);color:#94A3B8;border:1px solid rgba(71,85,105,0.8);"><div class="text-[10px] font-bold">상단</div><div class="text-[10px] mt-0.5">대기</div></div><div class="rounded-[6px] p-1.5" style="background:rgba(30,41,59,0.85);color:#94A3B8;border:1px solid rgba(71,85,105,0.8);"><div class="text-[10px] font-bold">M11</div><div class="text-[10px] mt-0.5">대기</div></div><div class="rounded-[6px] p-1.5" style="background:rgba(30,41,59,0.85);color:#94A3B8;border:1px solid rgba(71,85,105,0.8);"><div class="text-[10px] font-bold">M12</div><div class="text-[10px] mt-0.5">대기</div></div><div class="rounded-[6px] p-1.5" style="background:rgba(30,41,59,0.85);color:#94A3B8;border:1px solid rgba(71,85,105,0.8);"><div class="text-[10px] font-bold">M13</div><div class="text-[10px] mt-0.5">대기</div></div><div class="rounded-[6px] p-1.5" style="background:rgba(30,41,59,0.85);color:#94A3B8;border:1px solid rgba(71,85,105,0.8);"><div class="text-[10px] font-bold">M14</div><div class="text-[10px] mt-0.5">대기</div></div></div>
+
+            <div class="rounded-[8px] p-2.5 flex items-center justify-between" style="background:rgba(2,6,23,0.75);border:1px solid rgba(71,85,105,0.65);">
+              <div>
+                <div class="text-[11px] font-bold text-white">압축된 고사장·문형 후보</div>
+                <div id="sim3dCandSub" class="text-[10px]" style="color:#94A3B8;">전체 48개 조합 기준</div>
+              </div>
+              <div id="sim3dCandMetric" class="text-[20px] font-bold tabular-nums" style="color:#38BDF8;">48개</div>
+            </div>
+
+            <div id="sim3dVerifyNote" class="text-[11px] leading-relaxed rounded-[8px] p-2.5" style="color:#FDE68A;background:rgba(245,158,11,0.12);border:1px solid rgba(251,191,36,0.32);">제14고사장 3·4실(문형 A)로 95.8% 압축되었습니다. 회수 시험지 필기 궤적 및 접속 시각과 3중 교차 검증합니다.</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 푸터 (인쇄 시 숨김) -->
+  <footer class="no-print mt-12" style="background-color: var(--bg-inverse); color: #CDD1D5;">
+    <div class="container-main py-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-[13px]">
+      <div class="flex items-center gap-2.5 font-bold text-white">
+        <span class="w-6 h-6 shrink-0 inline-flex items-center justify-center" aria-hidden="true">
+          <svg class="w-full h-full block" viewBox="12 12 76 76" xmlns="http://www.w3.org/2000/svg">
+            <g transform="translate(-1.6,0)">
+              <path fill="#2B6FD1" fill-rule="evenodd" d="M17.7 13.7 H49.4 A36.3 36.3 0 0 1 49.4 86.3 H17.7 Z M30.2 26.2 H49.4 A23.8 23.8 0 0 1 49.4 73.8 H30.2 Z"></path>
+              <circle cx="53.3" cy="38.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="45.8" cy="46.25" r="2.4" fill="#2B6FD1"></circle>
+              <circle cx="53.3" cy="46.25" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="60.8" cy="46.25" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="38.3" cy="53.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="45.8" cy="53.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="53.3" cy="53.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="60.8" cy="53.75" r="2.4" fill="#29B6F6"></circle>
+              <circle cx="45.8" cy="61.25" r="2.4" fill="#29B6F6"></circle>
+            </g>
+          </svg>
+        </span>
+        <span>DEALT — Defense-in-depth Exam Attribution &amp; Leak Tracer</span>
+      </div>
+      <div class="text-[#8A949E]">공공 디지털 서비스 디자인 가이드(KRDS v1.0.0) 기반 MVP 통합 제출본</div>
+    </div>
+  </footer>
+
+  <!-- 상태 안내 토스트 -->
+  <div id="appToast" role="status" aria-live="polite" class="no-print fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-[8px] text-[14px] font-medium text-white shadow-lg hidden" style="background-color: #131416; border: 1px solid #58616A;">
+    <span id="appToastText">DEALT_MVP_Portal_and_A4_Sheet.html 다운로드를 시작했습니다.</span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+      // 전역 상태
+      const state = {
+        activeTab: 'home',
+        caseId: 'A',
+        step: 3,
+        viewMode: 'marker',
+        autoTimer: null,
+        policy: 'shutdown',
+        route: 'partner',
+        stage: 1,
+        a4Mode: 'xray',
+        loupeOn: false
+      };
+
+      // 토스트 안내
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = $('#appToast');
+        const txt = $('#appToastText');
+        if (!el || !txt) return;
+        txt.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+      }
+
+      // =======================================================================
+      // 1. HTML 다운로드 및 선명한 화면 모드 토글
+      // =======================================================================
+      const btnDownloadHtml = $('#btnDownloadHtml');
+      if (btnDownloadHtml) {
+        btnDownloadHtml.addEventListener('click', () => {
+          try {
+            const cloned = document.documentElement.cloneNode(true);
+            cloned.querySelectorAll('[data-bard-client-injected="true"]').forEach((el) => el.remove());
+            const htmlText = '<!DOCTYPE html>\n' + cloned.outerHTML;
+            const blob = new Blob([htmlText], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'DEALT_MVP_Portal_and_A4_Sheet.html';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('DEALT_MVP_Portal_and_A4_Sheet.html 다운로드를 시작했습니다.');
+          } catch (err) {
+            showToast('자동 다운로드가 제한된 환경입니다. 코드를 복사해 .html로 저장해 주세요.');
+          }
+        });
+      }
+
+      const btnContrastToggle = $('#btnContrastToggle');
+      if (btnContrastToggle) {
+        btnContrastToggle.addEventListener('click', () => {
+          const root = document.documentElement;
+          const nextHigh = root.getAttribute('data-contrast') !== 'high';
+          root.setAttribute('data-contrast', nextHigh ? 'high' : 'normal');
+          btnContrastToggle.setAttribute('aria-pressed', nextHigh ? 'true' : 'false');
+          const lbl = $('#contrastLabel');
+          if (lbl) lbl.textContent = nextHigh ? '일반 화면 모드' : '선명한 화면 모드';
+          renderPolicy();
+        });
+      }
+
+      // =======================================================================
+      // 2. 4개 메인 탭 전환 (안정적인 DOM 표시/숨김 및 CTA 연동)
+      // =======================================================================
+      const PANEL_IDS = ['home', 'trace', 'defense', 'a4', 'sim3d'];
+
+      function switchTab(targetId) {
+        if (!PANEL_IDS.includes(targetId)) return;
+        state.activeTab = targetId;
+        stopAutoPlay();
+
+        PANEL_IDS.forEach((id) => {
+          const isTarget = id === targetId;
+          const tabBtn = $(`#tab-${id}`);
+          const panel = $(`#panel-${id}`);
+          if (tabBtn) tabBtn.setAttribute('aria-selected', isTarget ? 'true' : 'false');
+          if (panel) {
+            panel.classList.toggle('hidden', !isTarget);
+            panel.style.display = isTarget ? 'block' : 'none';
+          }
+        });
+
+        if (targetId === 'trace') {
+          requestAnimationFrame(() => {
+            drawTraceWatermarkCanvas();
+            renderTrace();
+          });
+        } else if (targetId === 'defense') {
+          renderPolicy();
+          renderRoute();
+        } else if (targetId === 'sim3d') {
+          requestAnimationFrame(() => {
+            if (typeof window.__dealtSim3DActivate === 'function') window.__dealtSim3DActivate();
+          });
+        }
+        if (targetId !== 'sim3d' && typeof window.__dealtSim3DDeactivate === 'function') {
+          window.__dealtSim3DDeactivate();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      $$('[data-tab-target]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const target = el.getAttribute('data-tab-target');
+          if (target) switchTab(target);
+        });
+      });
+
+      // =======================================================================
+      // 3. TAB 2: 유출 역추적 관제
+      // =======================================================================
+      const CASES = {
+        A: {
+          summary: '초소형 카메라로 약 12° 기울어지게 촬영된 유출본입니다. 코너 앵커 정렬 후 5개 구역 모두 정상 복호화됩니다.',
+          badge: '문형 A · 구역코드 활성',
+          rotation: 12,
+          overlayTop: false,
+          overlayBlur: false,
+          survival: 94,
+          finalCount: 2,
+          zones: [
+            { id: 'hdr', label: '상단·코너', status: '정상', pct: 4, cls: 'badge-success' },
+            { id: 'm11', label: 'M11', status: '정상', pct: 2, cls: 'badge-success' },
+            { id: 'm12', label: 'M12', status: '정상', pct: 3, cls: 'badge-success' },
+            { id: 'm13', label: 'M13', status: '정상', pct: 5, cls: 'badge-success' },
+            { id: 'm14', label: 'M14', status: '정상', pct: 2, cls: 'badge-success' }
+          ],
+          crossVerify: '압축된 제14고사장 3·4실의 회수 시험지 필기 궤적, 답안 작성 타임스탬프 및 퇴실 점검 결과를 교차 대조합니다.'
+        },
+        B: {
+          summary: '상단 헤더 구역이 필기·가림으로 훼손되었으나 문항별(M11~M14) 분산 워터마크가 온전히 유지된 사례입니다.',
+          badge: '문형 A · 상단 일부 가림',
+          rotation: -4,
+          overlayTop: true,
+          overlayBlur: false,
+          survival: 72,
+          finalCount: 4,
+          zones: [
+            { id: 'hdr', label: '상단·코너', status: '탈락', pct: 42, cls: 'badge-danger' },
+            { id: 'm11', label: 'M11', status: '정상', pct: 6, cls: 'badge-success' },
+            { id: 'm12', label: 'M12', status: '정상', pct: 5, cls: 'badge-success' },
+            { id: 'm13', label: 'M13', status: '정상', pct: 8, cls: 'badge-success' },
+            { id: 'm14', label: 'M14', status: '정상', pct: 4, cls: 'badge-success' }
+          ],
+          crossVerify: '상단 글로벌 단서가 탈락했으므로 문항별(M11~M14) 잔존 단서와 교실별 배부 문형 이력을 우선 대조합니다.'
+        },
+        C: {
+          summary: '심한 그림자와 초점 흐림으로 신호 열화가 커서 자동 후보 축소를 보류하고 수동 판독을 권장하는 사례입니다.',
+          badge: '문형 미확정 · 판독 보류',
+          rotation: 6,
+          overlayTop: false,
+          overlayBlur: true,
+          survival: 28,
+          finalCount: 18,
+          zones: [
+            { id: 'hdr', label: '상단·코너', status: '탈락', pct: 48, cls: 'badge-danger' },
+            { id: 'm11', label: 'M11', status: '부분', pct: 26, cls: 'badge-warning' },
+            { id: 'm12', label: 'M12', status: '탈락', pct: 39, cls: 'badge-danger' },
+            { id: 'm13', label: 'M13', status: '부분', pct: 28, cls: 'badge-warning' },
+            { id: 'm14', label: 'M14', status: '탈락', pct: 41, cls: 'badge-danger' }
+          ],
+          crossVerify: '신뢰도가 낮아 자동 특정 근거로 사용하지 않습니다. 원본 이미지 재확보 및 현장 감독관 보고서 수동 검토가 필요합니다.'
+        }
+      };
+
+      const STEP_DEFS = [
+        { id: 1, title: '전처리 및 정렬', desc: '코너 앵커 기준 회전 보정' },
+        { id: 2, title: '워터마크 복호화', desc: '구역별 ECC 오류 보정' },
+        { id: 3, title: '후보군 단계 축소', desc: '잔존 단서 가중치 필터링' },
+        { id: 4, title: '교차 검증 요청', desc: '실물 필기·시간 로그 대조' }
+      ];
+
+      const CANDIDATES = [
+        { hall: '제14고사장 3실', form: '문형 A · 좌석 01~16', risk: '우선 확인' },
+        { hall: '제14고사장 4실', form: '문형 A · 좌석 17~32', risk: '우선 확인' },
+        { hall: '제14고사장 2실', form: '문형 B · 좌석 01~16', risk: '2차 대조' },
+        { hall: '제15고사장 1실', form: '문형 A · 좌석 01~20', risk: '2차 대조' }
+      ];
+
+      function drawTraceWatermarkCanvas() {
+        const canvas = $('#traceWmCanvas');
+        const card = $('#traceSheetCard');
+        if (!canvas || !card) return;
+        const w = card.clientWidth;
+        const h = card.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, w, h);
+
+        const isRaw = state.viewMode === 'raw';
+        const isMarker = state.viewMode === 'marker';
+        const alpha = isRaw ? 0.20 : isMarker ? 0.55 : 0.36;
+
+        // 4코너 L자 정렬 앵커
+        ctx.strokeStyle = isRaw ? 'rgba(0, 37, 84, 0.45)' : '#002554';
+        ctx.lineWidth = 2;
+        const m = 8, len = 12;
+        ctx.beginPath(); ctx.moveTo(m, m + len); ctx.lineTo(m, m); ctx.lineTo(m + len, m); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(w - m - len, m); ctx.lineTo(w - m, m); ctx.lineTo(w - m, m + len); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(m, h - m - len); ctx.lineTo(m, h - m); ctx.lineTo(m + len, h - m); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(w - m - len, h - m); ctx.lineTo(w - m, h - m); ctx.lineTo(w - m, h - m - len); ctx.stroke();
+
+        // 상단 워터마크 도트 레인
+        ctx.fillStyle = `rgba(37, 110, 244, ${alpha})`;
+        for (let y = 16; y < 44; y += 7) {
+          for (let x = 22; x < w - 22; x += 7) {
+            if (((x + y) % 14) < 8) {
+              ctx.beginPath();
+              ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+      }
+
+      function renderTrace() {
+        const c = CASES[state.caseId];
+        if (!c) return;
+
+        $$('.case-btn').forEach((btn) => {
+          btn.setAttribute('aria-pressed', btn.dataset.case === state.caseId ? 'true' : 'false');
+        });
+
+        $$('.view-btn').forEach((btn) => {
+          btn.className = btn.dataset.view === state.viewMode ? 'view-btn btn btn-selected' : 'view-btn btn btn-tertiary';
+        });
+
+        const card = $('#traceSheetCard');
+        if (card) {
+          const rot = state.viewMode === 'raw' ? c.rotation : 0;
+          card.style.transform = `rotate(${rot}deg)`;
+        }
+        const sumEl = $('#traceCaseSummary');
+        if (sumEl) sumEl.textContent = c.summary;
+        const badgeEl = $('#traceSheetBadge');
+        if (badgeEl) badgeEl.textContent = c.badge;
+
+        const ovTop = $('#traceOverlayTop');
+        const ovBlur = $('#traceOverlayBlur');
+        if (ovTop) ovTop.classList.toggle('hidden', !c.overlayTop);
+        if (ovBlur) ovBlur.classList.toggle('hidden', !c.overlayBlur);
+
+        drawTraceWatermarkCanvas();
+
+        // 스테퍼 렌더링
+        const stepper = $('#stepperGrid');
+        if (stepper) {
+          stepper.innerHTML = STEP_DEFS.map((st) => {
+            const done = st.id < state.step;
+            const curr = st.id === state.step;
+            const circleStyle = done
+              ? 'background-color: var(--primary-50); border: 2px solid var(--primary-50); color: #fff;'
+              : curr
+                ? 'background-color: var(--primary-10); border: 2px solid var(--primary-50); color: var(--primary-60);'
+                : 'background-color: var(--bg-canvas); border: 2px solid var(--border-default); color: var(--fg-3);';
+            return `
+              <button type="button" data-step="${st.id}" class="step-item text-left flex items-center gap-3 p-2.5 rounded-[8px] cursor-pointer bg-transparent border border-transparent hover:border-[var(--border-default)]">
+                <span class="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-bold text-[14px]" style="${circleStyle}">${st.id}</span>
+                <div class="min-w-0">
+                  <div class="text-[13px] font-bold truncate" style="color: ${curr ? 'var(--primary-60)' : 'var(--fg-1)'};">${st.title}</div>
+                  <div class="text-[12px] truncate" style="color: var(--fg-3);">${st.desc}</div>
+                </div>
+              </button>
+            `;
+          }).join('');
+
+          $$('.step-item').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.step = Number(btn.dataset.step) || 1;
+              stopAutoPlay();
+              renderTrace();
+            });
+          });
+        }
+
+        // 구역별 상태
+        const zGrid = $('#traceZoneGrid');
+        if (zGrid) {
+          zGrid.innerHTML = c.zones.map((z) => {
+            const pill = $(`#pill-${z.id}`);
+            if (pill) pill.className = `badge ${z.cls}`;
+            return `
+              <div class="rounded-[6px] p-2 text-center space-y-1" style="background-color: var(--bg-subtle); border: 1px solid var(--border-default);">
+                <div class="text-[11px] font-bold" style="color: var(--fg-1);">${z.label}</div>
+                <span class="badge ${z.cls}" style="font-size:10px;padding:1px 5px;">${z.status}</span>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const displayCount = state.step === 1 ? 48 : state.step === 2 ? Math.max(c.finalCount, 12) : c.finalCount;
+        const survBadge = $('#traceSurvivalBadge');
+        if (survBadge) {
+          survBadge.className = `badge shrink-0 tabular-nums ${c.survival >= 70 ? 'badge-success' : c.survival >= 40 ? 'badge-warning' : 'badge-danger'}`;
+          survBadge.textContent = `유효 단서 ${c.survival}%`;
+        }
+        const cntEl = $('#traceCandidateCount');
+        if (cntEl) {
+          cntEl.textContent = state.step >= 3 && state.caseId === 'C' ? `${displayCount}개 (보류)` : `${displayCount}개`;
+          cntEl.style.color = state.caseId === 'C' ? 'var(--warning)' : 'var(--primary-60)';
+        }
+
+        const logsEl = $('#traceLogs');
+        if (logsEl) {
+          const rows = [
+            ['1단계 정렬 보정', `기울기 ${c.rotation}° → 0° 보정`, state.step >= 1],
+            ['2단계 ECC 복호화', `유효 단서 ${c.survival}% 추출`, state.step >= 2],
+            ['3단계 후보군 압축', `전체 48개 → ${displayCount}개 선별`, state.step >= 3],
+            ['4단계 교차 검증', state.caseId === 'C' ? '신뢰도 부족 · 수동 검토' : '실물 필기·로그 대조 대기', state.step >= 4]
+          ];
+          logsEl.innerHTML = rows.map(([k, v, active]) => `
+            <div class="structured-row flex items-center justify-between gap-2 text-[13px]" style="opacity:${active ? 1 : 0.45};">
+              <span class="font-bold" style="color: var(--fg-1);">${k}</span>
+              <span style="color: var(--fg-2);">${v}</span>
+            </div>
+          `).join('');
+        }
+
+        const candEl = $('#traceCandidates');
+        if (candEl) {
+          const showN = Math.min(CANDIDATES.length, Math.max(2, displayCount));
+          candEl.innerHTML = CANDIDATES.slice(0, showN).map((item) => `
+            <div class="rounded-[8px] p-3 space-y-1" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[13px] font-bold truncate" style="color: var(--fg-1);">${item.hall}</span>
+                <span class="badge ${item.risk === '우선 확인' ? 'badge-outlined-primary' : 'badge-outlined-tertiary'}" style="font-size:10px;padding:1px 5px;">${item.risk}</span>
+              </div>
+              <div class="text-[12px]" style="color: var(--fg-3);">${item.form}</div>
+            </div>
+          `).join('');
+        }
+
+        const cvEl = $('#traceCrossVerify');
+        if (cvEl) cvEl.textContent = c.crossVerify;
+
+        const prevBtn = $('#btnStepPrev');
+        const nextBtn = $('#btnStepNext');
+        if (prevBtn) prevBtn.disabled = state.step <= 1;
+        if (nextBtn) nextBtn.disabled = state.step >= 4;
+      }
+
+      function stopAutoPlay() {
+        if (state.autoTimer) {
+          clearInterval(state.autoTimer);
+          state.autoTimer = null;
+        }
+        const btn = $('#btnAutoPlay');
+        if (btn) btn.textContent = '자동 재생';
+      }
+
+      $$('.case-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.caseId = btn.dataset.case || 'A';
+          state.step = 3;
+          stopAutoPlay();
+          renderTrace();
+        });
+      });
+
+      $$('.view-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.viewMode = btn.dataset.view || 'marker';
+          renderTrace();
+        });
+      });
+
+      const btnStepPrev = $('#btnStepPrev');
+      if (btnStepPrev) btnStepPrev.addEventListener('click', () => { if (state.step > 1) { state.step--; stopAutoPlay(); renderTrace(); } });
+      const btnStepNext = $('#btnStepNext');
+      if (btnStepNext) btnStepNext.addEventListener('click', () => { if (state.step < 4) { state.step++; stopAutoPlay(); renderTrace(); } });
+      const btnAutoPlay = $('#btnAutoPlay');
+      if (btnAutoPlay) {
+        btnAutoPlay.addEventListener('click', () => {
+          if (state.autoTimer) { stopAutoPlay(); return; }
+          state.step = 1;
+          btnAutoPlay.textContent = '재생 중지';
+          renderTrace();
+          state.autoTimer = setInterval(() => {
+            if (state.step < 4) { state.step++; renderTrace(); } else { stopAutoPlay(); }
+          }, 1200);
+        });
+      }
+
+      // =======================================================================
+      // 4. TAB 3: 정책 시뮬레이터 & 검거 스토리보드
+      // =======================================================================
+      const POLICIES = {
+        shutdown: {
+          title: '즉시 차단 정책 (응답 거부 및 세션 종료)',
+          badge: '고위험 차단', badgeCls: 'badge-danger',
+          border: 'var(--danger)', bg: 'var(--danger-bg)',
+          summary: '워터마크 감지 즉시 풀이 응답을 중단하고 접속 계정·시각·IP 증적을 격리 저장합니다.',
+          metrics: [['응답 지연', '즉시 차단 (0초)'], ['공격자 인지', '즉시 인지 (우회 촉발)'], ['오탐 영향', '높음'], ['권장 범위', '시험 시간 기관망']]
+        },
+        quarantine: {
+          title: '격리 및 지연 보류 정책 (검토 큐 전송)',
+          badge: '균형 대응', badgeCls: 'badge-warning',
+          border: 'var(--warning)', bg: 'var(--warning-bg)',
+          summary: '차단 오류를 노출하지 않고 응답을 지연시키면서 보안 담당자에게 실시간 경보를 전달합니다.',
+          metrics: [['응답 지연', '15~45초 보류'], ['공격자 인지', '낮음 (네트워크 지연 오인)'], ['오탐 영향', '중간'], ['권장 범위', '국가시험 협약 게이트웨이']]
+        },
+        trace: {
+          title: '추적 전용 기록 정책 (무간섭 사후 역추적)',
+          badge: '저오탐 수집', badgeCls: 'badge-outlined-primary',
+          border: 'var(--info)', bg: 'var(--info-bg)',
+          summary: '응답을 막지 않아 우회 이동을 억제하고, 시험 종료 후 실물 시험지와 대조할 증적을 확보합니다.',
+          metrics: [['응답 지연', '없음 (정상 흐름)'], ['공격자 인지', '매우 낮음'], ['오탐 영향', '낮음'], ['권장 범위', '사후 조사 및 예비 운영']]
+        }
+      };
+
+      function renderPolicy() {
+        const p = POLICIES[state.policy];
+        const box = $('#policyResult');
+        if (!p || !box) return;
+
+        $$('.policy-btn').forEach((btn) => {
+          const k = btn.dataset.policy;
+          btn.className = k === state.policy ? (k === 'shutdown' ? 'policy-btn btn btn-danger' : 'policy-btn btn btn-primary') : 'policy-btn btn btn-tertiary';
+        });
+
+        box.style.borderColor = p.border;
+        box.style.backgroundColor = p.bg;
+        box.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-[16px] font-bold" style="color: var(--fg-1);">${p.title}</h4>
+              <span class="badge ${p.badgeCls}">${p.badge}</span>
+            </div>
+            <p class="text-[14px]" style="color: var(--fg-1);">${p.summary}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              ${p.metrics.map(([k, v]) => `
+                <div class="rounded-[6px] p-3" style="background-color: var(--bg-canvas); border: 1px solid var(--border-default);">
+                  <div class="text-[12px] font-bold" style="color: var(--fg-3);">${k}</div>
+                  <div class="text-[13px] font-bold mt-1" style="color: var(--fg-1);">${v}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      $$('.policy-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.policy = btn.dataset.policy || 'shutdown';
+          renderPolicy();
+        });
+      });
+
+      const ROUTES = {
+        partner: {
+          label: '협약 AI 경로 (실시간 탐지)',
+          stages: [
+            { id: 1, badge: '1단계 · 출처 특정', title: '이미지 전처리 및 워터마크 복호화', summary: '업로드 사진의 기울기를 보정하고 ECC로 고사장·문형 좌표를 추출합니다.', desc: '협약 AI 게이트웨이에 이미지가 유입되면 4코너 앵커 기준으로 원근 왜곡을 펴고 문항 헤더 도트에서 식별 코드를 복원합니다.', payload: 'event=wm_decoded | hall=14 | room_group=03-04 | form=A | confidence=0.88' },
+            { id: 2, badge: '2단계 · 전송 경로 확보', title: 'AI 접속 타임스탬프 및 계정 로그 결합', summary: '요청 시각, 해시 계정 ID, 접속 IP를 증적 저장소에 즉시 봉인합니다.', desc: '복호화된 출처 좌표는 업로드 당시의 접속 기록과 결합되며, 시험 주관 기관 총괄 감독관 단말로 실시간 경보가 발송됩니다.', payload: 'timestamp=2026-12-21T10:24:18Z | ip=211.xxx.xxx.42 | action=quarantine | alert=hall_14' },
+            { id: 3, badge: '3단계 · 행위자 확정', title: '시험장 실물 필기·시간대 교차 검증', summary: '퇴실 점검, 회수 시험지 필기 대조, 답안 작성 타임라인으로 입증합니다.', desc: '제3자 도용 촬영 항변을 배제하기 위해 워터마크 단독이 아닌 회수 시험지 필기 궤적·무선 신호·소지품 점검을 3중 교차 검증합니다.', payload: 'match_handwriting=94% | rf_spike=10:24:11Z | review_status=confirmed_pending_hearing' }
+          ]
+        },
+        external: {
+          label: '비협약·우회 경로 (사후 역추적)',
+          stages: [
+            { id: 1, badge: '1단계 · 출처 특정', title: '확보된 유출 이미지 오프라인 복호화', summary: '제보·모니터링으로 확보한 유출본에서 자체 분석 도구로 워터마크를 해독합니다.', desc: '해외 AI나 개인 메신저로 우회했더라도 유출 파일이 확보되면 외부 DB 등록 없이 자체 시스템만으로 고사장·문형 후보를 압축합니다.', payload: 'source=post_exam_leak | ocr_crop=m11,m13,m14 | candidates=48->4 | mode=offline' },
+            { id: 2, badge: '2단계 · 전송 경로 확보', title: '유포 경로 및 통신·기기 포렌식 연계', summary: '게시 시각, 기지국 기록 및 수사 협조 자료를 결합해 경로를 좁힙니다.', desc: '압축된 고사장 주변의 시간대별 발신 트래픽, 파일 메타데이터 및 이상 정답률 군집을 교차 대조하여 수사 범위를 특정합니다.', payload: 'suspect_window=10:10~10:35Z | hall_scope=14_3,14_4 | legal_handoff=required' },
+            { id: 3, badge: '3단계 · 행위자 확정', title: '회수 시험지 정밀 감식 및 소명 심의', summary: '후보군의 실물 시험지와 유출 사진 속 필기 흔적을 대조해 최종 특정합니다.', desc: '사진에 찍힌 용지 접힘, 지우개 자국, 연필 획과 원본 시험지를 대조하고 정식 소명 절차를 거쳐 오인 가능성을 배제합니다.', payload: 'paper_trace=match_room14_03 | hearing_notice=queued | false_positive_guard=active' }
+          ]
+        }
+      };
+
+      function renderRoute() {
+        const r = ROUTES[state.route];
+        if (!r) return;
+
+        $$('.route-btn').forEach((btn) => {
+          btn.className = btn.dataset.route === state.route ? 'route-btn btn btn-primary' : 'route-btn btn btn-tertiary';
+        });
+
+        const wrap = $('#routeStageCards');
+        if (wrap) {
+          wrap.innerHTML = r.stages.map((st) => {
+            const sel = st.id === state.stage;
+            return `
+              <button type="button" data-stage="${st.id}" class="stage-btn text-left p-5 cursor-pointer ${sel ? 'card-selected' : 'card-default'}">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="badge ${sel ? 'badge-outlined-primary' : 'badge-outlined-tertiary'}">${st.badge}</span>
+                  ${sel ? '<span class="text-[12px] font-bold" style="color: var(--primary-60);">선택됨</span>' : ''}
+                </div>
+                <div class="text-[15px] font-bold mb-1" style="color: var(--fg-1);">${st.title}</div>
+                <p class="text-[13px]" style="color: var(--fg-2);">${st.summary}</p>
+              </button>
+            `;
+          }).join('');
+
+          $$('.stage-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              state.stage = Number(btn.dataset.stage) || 1;
+              renderRoute();
+            });
+          });
+        }
+
+        const active = r.stages.find((s) => s.id === state.stage) || r.stages[0];
+        if ($('#stageDetailBadge')) $('#stageDetailBadge').textContent = active.badge;
+        if ($('#stageRouteLabel')) $('#stageRouteLabel').textContent = r.label;
+        if ($('#stageDetailTitle')) $('#stageDetailTitle').textContent = active.title;
+        if ($('#stageDetailDesc')) $('#stageDetailDesc').textContent = active.desc;
+        if ($('#routePayload')) $('#routePayload').textContent = active.payload;
+      }
+
+      $$('.route-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.route = btn.dataset.route || 'partner';
+          renderRoute();
+        });
+      });
+
+      // =======================================================================
+      // 5. TAB 4: 실물 보안 시험지 A4 시안 (모드 전환, 4배 돋보기, 인쇄)
+      // =======================================================================
+      const a4Sheet = $('#a4Sheet');
+      const a4Loupe = $('#a4Loupe');
+      const btnToggleLoupe = $('#btnToggleLoupe');
+      const btnPrintA4 = $('#btnPrintA4');
+
+      $$('.a4-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.a4Mode = btn.dataset.a4mode || 'xray';
+          if (a4Sheet) a4Sheet.setAttribute('data-mode', state.a4Mode);
+          $$('.a4-mode-btn').forEach((b) => {
+            b.setAttribute('aria-pressed', b.dataset.a4mode === state.a4Mode ? 'true' : 'false');
+          });
+        });
+      });
+
+      if (btnToggleLoupe) {
+        btnToggleLoupe.addEventListener('click', () => {
+          state.loupeOn = !state.loupeOn;
+          btnToggleLoupe.setAttribute('aria-pressed', state.loupeOn ? 'true' : 'false');
+          btnToggleLoupe.className = state.loupeOn ? 'btn btn-selected' : 'btn btn-tertiary';
+          btnToggleLoupe.textContent = state.loupeOn ? '4배 가상 돋보기 끄기' : '4배 가상 돋보기 켜기';
+          if (!state.loupeOn && a4Loupe) a4Loupe.classList.add('hidden');
+        });
+      }
+
+      if (a4Sheet && a4Loupe) {
+        a4Sheet.addEventListener('pointermove', (e) => {
+          if (!state.loupeOn) return;
+          const rect = a4Sheet.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          a4Loupe.classList.remove('hidden');
+          a4Loupe.style.left = `${x}px`;
+          a4Loupe.style.top = `${y}px`;
+          a4Loupe.style.backgroundPosition = `${-x * 0.5}px ${-y * 0.5}px, ${-x * 0.5 + 9}px ${-y * 0.5 + 9}px`;
+        });
+        a4Sheet.addEventListener('pointerleave', () => {
+          a4Loupe.classList.add('hidden');
+        });
+      }
+
+      if (btnPrintA4) {
+        btnPrintA4.addEventListener('click', () => {
+          window.print();
+        });
+      }
+
+      // =======================================================================
+      // 6. 즉시 초기화 (window.load 의존성 제거)
+      // =======================================================================
+      renderTrace();
+      renderPolicy();
+      renderRoute();
+      switchTab('home');
+
+      window.addEventListener('resize', () => {
+        if (state.activeTab === 'trace') drawTraceWatermarkCanvas();
+      });
+    })();
+  </script>
+
+
+  <script>
+    (function () {
+      'use strict';
+
+      const $ = (sel) => document.querySelector(sel);
+      const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+      const SIM_CASES = {
+        A: {
+          defaultRoll: 12,
+          defaultPitch: 22,
+          survival: 94,
+          finalCount: 2,
+          statusText: '정상 복호화',
+          pillStyle: 'background:rgba(16,185,129,0.2);color:#6EE7B7;border:1px solid rgba(52,211,153,0.4);',
+          occludeTop: false,
+          shadowBlur: false,
+          zones: [
+            { id: 'hdr', label: '상단', ok: 'ok', text: '정상' },
+            { id: 'm11', label: 'M11', ok: 'ok', text: '정상' },
+            { id: 'm12', label: 'M12', ok: 'ok', text: '정상' },
+            { id: 'm13', label: 'M13', ok: 'ok', text: '정상' },
+            { id: 'm14', label: 'M14', ok: 'ok', text: '정상' }
+          ],
+          note: '제14고사장 3·4실(문형 A)로 95.8% 압축되었습니다. 회수 시험지 필기 궤적 및 접속 시각과 3중 교차 검증합니다.'
+        },
+        B: {
+          defaultRoll: -10,
+          defaultPitch: 18,
+          survival: 72,
+          finalCount: 4,
+          statusText: '부분 복원 성공',
+          pillStyle: 'background:rgba(245,158,11,0.2);color:#FCD34D;border:1px solid rgba(251,191,36,0.4);',
+          occludeTop: true,
+          shadowBlur: false,
+          zones: [
+            { id: 'hdr', label: '상단', ok: 'fail', text: '탈락' },
+            { id: 'm11', label: 'M11', ok: 'ok', text: '정상' },
+            { id: 'm12', label: 'M12', ok: 'ok', text: '정상' },
+            { id: 'm13', label: 'M13', ok: 'ok', text: '정상' },
+            { id: 'm14', label: 'M14', ok: 'ok', text: '정상' }
+          ],
+          note: '상단 글로벌 레인이 가려져 탈락했지만, 문항 헤더(M11~M14)에 분산 배치된 워터마크만으로 4개 후보까지 압축했습니다.'
+        },
+        C: {
+          defaultRoll: 8,
+          defaultPitch: 26,
+          survival: 28,
+          finalCount: 18,
+          statusText: '자동 판정 보류',
+          pillStyle: 'background:rgba(244,63,94,0.2);color:#FDA4AF;border:1px solid rgba(251,113,133,0.4);',
+          occludeTop: false,
+          shadowBlur: true,
+          zones: [
+            { id: 'hdr', label: '상단', ok: 'fail', text: '탈락' },
+            { id: 'm11', label: 'M11', ok: 'warn', text: '부분' },
+            { id: 'm12', label: 'M12', ok: 'fail', text: '탈락' },
+            { id: 'm13', label: 'M13', ok: 'warn', text: '부분' },
+            { id: 'm14', label: 'M14', ok: 'fail', text: '탈락' }
+          ],
+          note: '심한 그림자와 초점 열화로 유효 단서가 28%에 불과합니다. 오인 방지를 위해 자동 특정을 보류하고 수동 검토로 전환합니다.'
+        }
+      };
+
+      const SIM_STEP_INFO = {
+        1: {
+          title: '초소형 카메라 기울기 촬영',
+          desc: '비스듬한 각도로 촬영되어 원근 왜곡과 회전이 발생한 유출 이미지입니다. 4코너 앵커가 비대칭 사다리꼴로 투영됩니다.'
+        },
+        2: {
+          title: '4코너 앵커 탐색 & 3D 원근 보정(Deskew)',
+          desc: '4코너 L자 정렬 앵커에 스캔 레이저가 고정되며, 호모그래피 변환으로 기울어진 시험지를 0.0° 정면으로 평탄화합니다.'
+        },
+        3: {
+          title: '분산 미세 도트 ECC-RS(15,9) 복호화',
+          desc: 'Keep-out Zone을 제외한 문항 헤더(M11~M14)와 상단 레인의 미세 도트에서 오류정정 코드(ECC) 데이터를 추출합니다.'
+        },
+        4: {
+          title: '48개 고사장·문형 후보군 압축 완료',
+          desc: '추출된 단서 입자가 48개 고사장·문형 매트릭스를 필터링해 우선 확인 대상만 남깁니다.'
+        }
+      };
+
+      const simState = {
+        caseId: 'A',
+        step: 1,
+        rollDeg: 12,
+        pitchDeg: 22,
+        xrayOn: true,
+        keepoutOn: true,
+        frustumOn: true,
+        camPreset: 'free',
+        autoTimer: null
+      };
+
+      let initialized = false;
+      let isActive = false;
+      let rafId = null;
+
+      // Three.js 객체 참조
+      let wrap, scene, camera, renderer, clock;
+      let sheetRoot, anchorMat, anchorCornerWorldLocals;
+      let dotMeshesByZone = {}, dotOriginsByZone = {};
+      let keepoutGroup, occlusionTopGroup, shadowVeil, scanPlane;
+      let spyCamGroup, frustumLines, frustumMat;
+      let decoderGroup, decoderRing1, decoderRing2, dataParticles, particleMeta;
+      let matrixGroup, matrixCubes = [];
+      let orbit;
+
+      const PAPER_W = 2.4;
+      const PAPER_H = 3.394;
+      const PARTICLE_COUNT = 72;
+      const zoneKeys = ['hdr', 'm11', 'm12', 'm13', 'm14'];
+
+      function createExamSheetTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1050;
+        c.height = 1485;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = '#CDD1D5';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(2, 2, c.width - 4, c.height - 4);
+
+        const padX = 68;
+        const innerW = c.width - padX * 2;
+
+        ctx.fillStyle = '#ECF2FE';
+        ctx.fillRect(padX, 64, innerW, 44);
+        ctx.fillStyle = '#002554';
+        ctx.font = 'bold 17px sans-serif';
+        ctx.fillText('DEALT SECURE PRINT · HALL-14 · FORM-A · ECC-RS(15,9)', padX + 16, 92);
+
+        ctx.strokeStyle = '#131416';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(c.width - padX - 96, 72, 82, 28);
+        ctx.fillStyle = '#131416';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('제1교시', c.width - padX - 81, 92);
+
+        ctx.fillStyle = '#464C53';
+        ctx.font = 'bold 18px sans-serif';
+        ctx.fillText('2026년도 제1회 국가자격시험 문제지', padX, 146);
+        ctx.fillStyle = '#131416';
+        ctx.font = 'bold 36px sans-serif';
+        ctx.fillText('수리 · 논리 추론 영역', padX, 192);
+
+        ctx.strokeStyle = '#131416';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(c.width - padX - 310, 128, 86, 68);
+        ctx.fillStyle = '#464C53';
+        ctx.font = '14px sans-serif';
+        ctx.fillText('문형', c.width - padX - 281, 150);
+        ctx.fillStyle = '#131416';
+        ctx.font = 'bold 26px sans-serif';
+        ctx.fillText('A형', c.width - padX - 288, 183);
+
+        ctx.strokeRect(c.width - padX - 210, 128, 210, 68);
+        ctx.fillStyle = '#464C53';
+        ctx.font = '14px sans-serif';
+        ctx.fillText('성명 / 수험번호', c.width - padX - 192, 150);
+        ctx.fillStyle = '#8A949E';
+        ctx.font = '18px monospace';
+        ctx.fillText('______ / ______', c.width - padX - 192, 180);
+
+        ctx.fillStyle = '#131416';
+        ctx.fillRect(padX, 216, innerW, 4);
+        ctx.fillStyle = '#CDD1D5';
+        ctx.fillRect(c.width / 2 - 1, 240, 2, 1110);
+
+        const questions = [
+          { col: 0, row: 0, code: 'M11', pts: '3점', title: '11. 함수의 극한과 연속성 판별', body: ['실수 전체의 집합에서 정의된 함수 f(x)가', 'x → 1일 때 극한값 L을 갖고, 조건', 'lim (f(x) - 2)/(x - 1) = 3 을 만족할 때,', 'f(1) + L의 값으로 옳은 것은?'], choices: ['① 2', '② 4', '③ 5', '④ 7'] },
+          { col: 0, row: 1, code: 'M12', pts: '4점', title: '12. 이차 정사각행렬의 고유값', body: ['행렬 A의 대각합(trace)이 5이고', '행렬식(det A)이 6일 때,', '행렬 A의 두 고유값의 제곱의 합으로', '옳은 것은?'], choices: ['① 9', '② 11', '③ 13', '④ 17'] },
+          { col: 1, row: 0, code: 'M13', pts: '3점', title: '13. 조건부 확률과 독립 시행', body: ['두 사건 A, B가 서로 독립이고', 'P(A) = 0.4, P(A ∪ B) = 0.7일 때,', '사건 B가 일어날 확률 P(B)의 값은?'], choices: ['① 0.30', '② 0.45', '③ 0.50', '④ 0.60'] },
+          { col: 1, row: 1, code: 'M14', pts: '4점', title: '14. 정적분과 넓이의 근사', body: ['구간 [0, 2]에서 연속인 함수', 'g(x) = 3x² - 2x + 1 에 대하여', '정적분 ∫₀² g(x) dx 의 값으로', '옳은 것은?'], choices: ['① 4', '② 6', '③ 8', '④ 10'] }
+        ];
+
+        const colW = (innerW - 44) / 2;
+        questions.forEach((q) => {
+          const x = padX + q.col * (colW + 44);
+          const y = 250 + q.row * 555;
+          ctx.fillStyle = '#F0F5FF';
+          ctx.fillRect(x, y, colW, 42);
+          ctx.strokeStyle = '#CDD1D5';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.moveTo(x, y + 42); ctx.lineTo(x + colW, y + 42); ctx.stroke();
+
+          ctx.fillStyle = '#131416';
+          ctx.font = 'bold 20px sans-serif';
+          ctx.fillText(q.title, x + 10, y + 28);
+          ctx.fillStyle = '#0B50D0';
+          ctx.font = 'bold 15px sans-serif';
+          ctx.fillText(`[${q.pts} · ${q.code}]`, x + colW - 92, y + 27);
+
+          ctx.fillStyle = '#1F2937';
+          ctx.font = '19px sans-serif';
+          q.body.forEach((line, idx) => ctx.fillText(line, x + 10, y + 82 + idx * 30));
+
+          ctx.fillStyle = '#131416';
+          const cy = y + 225;
+          ctx.fillText(q.choices[0], x + 16, cy);
+          ctx.fillText(q.choices[1], x + colW * 0.52, cy);
+          ctx.fillText(q.choices[2], x + 16, cy + 34);
+          ctx.fillText(q.choices[3], x + colW * 0.52, cy + 34);
+
+          ctx.save();
+          ctx.strokeStyle = '#E5E7EB';
+          ctx.setLineDash([6, 6]);
+          ctx.strokeRect(x + 8, y + 285, colW - 16, 220);
+          ctx.restore();
+        });
+
+        ctx.fillStyle = '#131416';
+        ctx.fillRect(padX, 1378, innerW, 2);
+        ctx.fillStyle = '#ECF2FE';
+        ctx.fillRect(padX, 1384, innerW, 34);
+        ctx.fillStyle = '#464C53';
+        ctx.font = '15px sans-serif';
+        ctx.fillText('※ 본 시험지에는 유출 방지를 위한 비가시성 분산 워터마크가 적용되어 있습니다.', padX + 10, 1406);
+        ctx.fillStyle = '#131416';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText('- 1 / 8 -', c.width - padX - 78, 1406);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        return tex;
+      }
+
+      function toPaperXY(nx, ny) {
+        return { x: (nx - 0.5) * PAPER_W, y: (0.5 - ny) * PAPER_H };
+      }
+
+      function initSim3D() {
+        if (initialized || typeof THREE === 'undefined') return;
+        wrap = $('#sim3dCanvasWrap');
+        if (!wrap) return;
+
+        // 기존 다운로드본 등에서 남았을 수 있는 이전 캔버스 정리
+        wrap.querySelectorAll('canvas').forEach((el) => el.remove());
+
+        const w = Math.max(wrap.clientWidth, 320);
+        const h = Math.max(wrap.clientHeight, 420);
+
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x060d1a);
+        scene.fog = new THREE.FogExp2(0x060d1a, 0.055);
+
+        camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 100);
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h);
+        wrap.insertBefore(renderer.domElement, wrap.firstChild);
+
+        scene.add(new THREE.AmbientLight(0xdbeafe, 0.74));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.85);
+        dirLight.position.set(4, 7, 5);
+        scene.add(dirLight);
+        const rimLight = new THREE.PointLight(0x29b6f6, 1.1, 18);
+        rimLight.position.set(-4, 3, -3);
+        scene.add(rimLight);
+
+        const gridHelper = new THREE.GridHelper(18, 28, 0x1d4ed8, 0x102342);
+        gridHelper.position.y = -2.05;
+        scene.add(gridHelper);
+
+        // 시험지 3D 메쉬
+        sheetRoot = new THREE.Group();
+        scene.add(sheetRoot);
+
+        const sheetTex = createExamSheetTexture();
+        const sideMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.7 });
+        const frontMat = new THREE.MeshStandardMaterial({ map: sheetTex, roughness: 0.55, metalness: 0.05 });
+        const backMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.8 });
+        sheetRoot.add(new THREE.Mesh(new THREE.BoxGeometry(PAPER_W, PAPER_H, 0.018), [sideMat, sideMat, sideMat, sideMat, frontMat, backMat]));
+
+        // 4코너 L자 정렬 앵커
+        const anchorGroup = new THREE.Group();
+        sheetRoot.add(anchorGroup);
+        anchorMat = new THREE.MeshBasicMaterial({ color: 0x29b6f6 });
+        anchorCornerWorldLocals = [];
+        const insetX = PAPER_W / 2 - 0.1;
+        const insetY = PAPER_H / 2 - 0.1;
+        const armLen = 0.22, armThick = 0.026;
+
+        [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sy]) => {
+          const cx = sx * insetX, cy = sy * insetY;
+          anchorCornerWorldLocals.push(new THREE.Vector3(cx, cy, 0.02));
+          const hBar = new THREE.Mesh(new THREE.BoxGeometry(armLen, armThick, 0.012), anchorMat);
+          hBar.position.set(cx - sx * (armLen / 2 - armThick / 2), cy, 0.018);
+          const vBar = new THREE.Mesh(new THREE.BoxGeometry(armThick, armLen, 0.012), anchorMat);
+          vBar.position.set(cx, cy - sy * (armLen / 2 - armThick / 2), 0.018);
+          anchorGroup.add(hBar, vBar);
+        });
+
+        // 5개 구역 미세 도트 워터마크
+        const ZONE_RECTS = {
+          hdr: { x0: 0.07, y0: 0.045, x1: 0.93, y1: 0.072, cols: 26, rows: 3 },
+          m11: { x0: 0.07, y0: 0.172, x1: 0.47, y1: 0.195, cols: 14, rows: 2 },
+          m12: { x0: 0.07, y0: 0.545, x1: 0.47, y1: 0.568, cols: 14, rows: 2 },
+          m13: { x0: 0.53, y0: 0.172, x1: 0.93, y1: 0.195, cols: 14, rows: 2 },
+          m14: { x0: 0.53, y0: 0.545, x1: 0.93, y1: 0.568, cols: 14, rows: 2 }
+        };
+        const dotGeo = new THREE.SphereGeometry(0.011, 8, 8);
+        const dummy = new THREE.Object3D();
+
+        Object.keys(ZONE_RECTS).forEach((zKey) => {
+          const r = ZONE_RECTS[zKey];
+          const inst = new THREE.InstancedMesh(dotGeo, new THREE.MeshBasicMaterial({ color: 0x29b6f6, transparent: true, opacity: 0.92 }), r.cols * r.rows);
+          const origins = [];
+          let idx = 0;
+          for (let row = 0; row < r.rows; row++) {
+            for (let col = 0; col < r.cols; col++) {
+              const nx = r.x0 + (r.x1 - r.x0) * (col / Math.max(r.cols - 1, 1));
+              const ny = r.y0 + (r.y1 - r.y0) * (row / Math.max(r.rows - 1, 1));
+              const pt = toPaperXY(nx, ny);
+              dummy.position.set(pt.x, pt.y, 0.022);
+              dummy.updateMatrix();
+              inst.setMatrixAt(idx++, dummy.matrix);
+              origins.push(new THREE.Vector3(pt.x, pt.y, 0.022));
+            }
+          }
+          inst.instanceMatrix.needsUpdate = true;
+          sheetRoot.add(inst);
+          dotMeshesByZone[zKey] = inst;
+          dotOriginsByZone[zKey] = origins;
+        });
+
+        // Keep-out Zone 4곳
+        keepoutGroup = new THREE.Group();
+        sheetRoot.add(keepoutGroup);
+        const koFill = new THREE.MeshBasicMaterial({ color: 0xf5a623, transparent: true, opacity: 0.16, side: THREE.DoubleSide });
+        const koEdge = new THREE.LineBasicMaterial({ color: 0xf5a623, transparent: true, opacity: 0.75 });
+        [
+          { x0: 0.075, y0: 0.365, x1: 0.465, y1: 0.505 },
+          { x0: 0.075, y0: 0.738, x1: 0.465, y1: 0.878 },
+          { x0: 0.535, y0: 0.365, x1: 0.925, y1: 0.505 },
+          { x0: 0.535, y0: 0.738, x1: 0.925, y1: 0.878 }
+        ].forEach((r) => {
+          const bw = (r.x1 - r.x0) * PAPER_W, bh = (r.y1 - r.y0) * PAPER_H;
+          const center = toPaperXY((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2);
+          const geo = new THREE.PlaneGeometry(bw, bh);
+          const p = new THREE.Mesh(geo, koFill);
+          p.position.set(center.x, center.y, 0.019);
+          const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), koEdge);
+          e.position.copy(p.position);
+          keepoutGroup.add(p, e);
+        });
+
+        // 사례 B 상단 가림 오버레이
+        occlusionTopGroup = new THREE.Group();
+        const occPlane = new THREE.Mesh(
+          new THREE.BoxGeometry(PAPER_W * 0.92, PAPER_H * 0.11, 0.03),
+          new THREE.MeshStandardMaterial({ color: 0x3b1818, transparent: true, opacity: 0.88, roughness: 0.9 })
+        );
+        const topCenter = toPaperXY(0.5, 0.068);
+        occPlane.position.set(topCenter.x, topCenter.y, 0.04);
+        const occBorder = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(PAPER_W * 0.92, PAPER_H * 0.11, 0.032)),
+          new THREE.LineBasicMaterial({ color: 0xf17875 })
+        );
+        occBorder.position.copy(occPlane.position);
+        occlusionTopGroup.add(occPlane, occBorder);
+        occlusionTopGroup.visible = false;
+        sheetRoot.add(occlusionTopGroup);
+
+        // 사례 C 그림자 베일
+        shadowVeil = new THREE.Mesh(
+          new THREE.PlaneGeometry(PAPER_W * 1.04, PAPER_H * 1.04),
+          new THREE.MeshBasicMaterial({ color: 0x050811, transparent: true, opacity: 0.58, side: THREE.DoubleSide })
+        );
+        shadowVeil.position.z = 0.055;
+        shadowVeil.visible = false;
+        sheetRoot.add(shadowVeil);
+
+        // 스캔 레이저
+        scanPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(PAPER_W * 1.12, 0.08),
+          new THREE.MeshBasicMaterial({ color: 0x29b6f6, transparent: true, opacity: 0.65, side: THREE.DoubleSide })
+        );
+        scanPlane.position.z = 0.05;
+        scanPlane.visible = false;
+        sheetRoot.add(scanPlane);
+
+        // 초소형 카메라 3D 모델
+        spyCamGroup = new THREE.Group();
+        scene.add(spyCamGroup);
+        const camBody = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.20, 0.24), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.3 }));
+        const camEdge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(0.325, 0.205, 0.245)), new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.65 }));
+        const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.08, 0.12, 20), new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.2 }));
+        camLens.rotation.x = Math.PI / 2;
+        camLens.position.z = 0.16;
+        const lensRing = new THREE.Mesh(new THREE.TorusGeometry(0.064, 0.011, 12, 24), new THREE.MeshBasicMaterial({ color: 0xf17875 }));
+        lensRing.position.z = 0.22;
+        spyCamGroup.add(camBody, camEdge, camLens, lensRing);
+        spyCamGroup.position.set(1.55, 1.15, 2.35);
+        spyCamGroup.lookAt(0, 0, 0);
+
+        // Frustum 와이어프레임
+        const fGeo = new THREE.BufferGeometry();
+        fGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3 * 2), 3));
+        frustumMat = new THREE.LineBasicMaterial({ color: 0xf17875, transparent: true, opacity: 0.55 });
+        frustumLines = new THREE.LineSegments(fGeo, frustumMat);
+        scene.add(frustumLines);
+
+        // ECC 디코더 링 & 파티클
+        decoderGroup = new THREE.Group();
+        decoderGroup.position.set(0, 0, 1.45);
+        scene.add(decoderGroup);
+        decoderRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.014, 12, 48), new THREE.MeshBasicMaterial({ color: 0x29b6f6, transparent: true, opacity: 0.8 }));
+        decoderRing2 = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.01, 12, 36), new THREE.MeshBasicMaterial({ color: 0x4cc38a, transparent: true, opacity: 0.7 }));
+        decoderGroup.add(decoderRing1, decoderRing2);
+        decoderGroup.visible = false;
+
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PARTICLE_COUNT * 3), 3));
+        dataParticles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x29b6f6, size: 0.065, transparent: true, opacity: 0.9 }));
+        dataParticles.visible = false;
+        scene.add(dataParticles);
+        particleMeta = Array.from({ length: PARTICLE_COUNT }, (_, i) => ({ t: i / PARTICLE_COUNT, speed: 0.35 + (i % 5) * 0.08, zoneIdx: i % 5 }));
+
+        // 48개 후보군 3D 매트릭스
+        matrixGroup = new THREE.Group();
+        matrixGroup.position.set(2.45, 0.1, 0.25);
+        scene.add(matrixGroup);
+        const cubeGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+        matrixCubes = [];
+        for (let i = 0; i < 48; i++) {
+          const col = i % 6, row = Math.floor(i / 6);
+          const cube = new THREE.Mesh(cubeGeo, new THREE.MeshStandardMaterial({ color: 0x256ef4, emissive: 0x0b50d0, emissiveIntensity: 0.35, transparent: true, opacity: 0.85, roughness: 0.3 }));
+          cube.position.set((col - 2.5) * 0.22, (3.5 - row) * 0.22, 0);
+          matrixGroup.add(cube);
+          matrixCubes.push(cube);
+        }
+        matrixGroup.visible = false;
+
+        // 오빗 카메라 상태
+        orbit = {
+          theta: -0.42, phi: 1.34, radius: 6.8,
+          targetTheta: -0.42, targetPhi: 1.34, targetRadius: 6.8,
+          lookAt: new THREE.Vector3(0.2, 0.05, 0),
+          targetLookAt: new THREE.Vector3(0.2, 0.05, 0),
+          dragging: false, lastX: 0, lastY: 0
+        };
+
+        wrap.addEventListener('pointerdown', (e) => {
+          if (e.target !== renderer.domElement) return;
+          orbit.dragging = true;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!orbit || !orbit.dragging) return;
+          const dx = e.clientX - orbit.lastX;
+          const dy = e.clientY - orbit.lastY;
+          orbit.lastX = e.clientX;
+          orbit.lastY = e.clientY;
+          orbit.targetTheta -= dx * 0.0065;
+          orbit.targetPhi = Math.max(0.45, Math.min(Math.PI - 0.45, orbit.targetPhi - dy * 0.0065));
+        });
+        window.addEventListener('pointerup', () => { if (orbit) orbit.dragging = false; });
+        wrap.addEventListener('wheel', (e) => {
+          if (!isActive) return;
+          e.preventDefault();
+          orbit.targetRadius = Math.max(3.1, Math.min(11.5, orbit.targetRadius + e.deltaY * 0.004));
+        }, { passive: false });
+
+        clock = new THREE.Clock();
+        initialized = true;
+        updateSimUI();
+      }
+
+      function applyCamPreset(preset) {
+        simState.camPreset = preset;
+        $$('.sim3d-cam-btn').forEach((b) => {
+          b.className = b.dataset.sim3dCam === preset ? 'sim3d-cam-btn btn btn-selected' : 'sim3d-cam-btn btn btn-tertiary';
+        });
+        if (!orbit) return;
+        if (preset === 'free') {
+          orbit.targetTheta = simState.step === 4 ? 0.15 : -0.42;
+          orbit.targetPhi = 1.34;
+          orbit.targetRadius = simState.step === 4 ? 7.4 : 6.8;
+          orbit.targetLookAt.set(simState.step === 4 ? 0.85 : 0.2, 0.05, 0);
+        } else if (preset === 'spy') {
+          orbit.targetTheta = 0.54;
+          orbit.targetPhi = 1.22;
+          orbit.targetRadius = 4.9;
+          orbit.targetLookAt.set(0, 0.05, 0);
+        } else if (preset === 'front') {
+          orbit.targetTheta = 0.0;
+          orbit.targetPhi = Math.PI / 2;
+          orbit.targetRadius = 5.4;
+          orbit.targetLookAt.set(simState.step === 4 ? 0.75 : 0, 0, 0);
+        }
+      }
+
+      function updateSimUI() {
+        const c = SIM_CASES[simState.caseId];
+        const info = SIM_STEP_INFO[simState.step];
+        if (!c || !info) return;
+
+        $$('.sim3d-case-btn').forEach((b) => b.classList.toggle('sim3d-active', b.dataset.sim3dCase === simState.caseId));
+        const pill = $('#sim3dCasePill');
+        if (pill) { pill.textContent = c.statusText; pill.setAttribute('style', c.pillStyle); }
+
+        $$('.sim3d-step-btn').forEach((b) => {
+          const s = Number(b.dataset.sim3dStep);
+          b.classList.toggle('sim3d-active', s === simState.step);
+          b.classList.toggle('sim3d-done', s < simState.step);
+        });
+
+        if ($('#sim3dHudStep')) $('#sim3dHudStep').textContent = `STEP ${simState.step} / 4`;
+        if ($('#sim3dHudTitle')) $('#sim3dHudTitle').textContent = info.title;
+        if ($('#sim3dHudDesc')) $('#sim3dHudDesc').textContent = info.desc;
+
+        const angleEl = $('#sim3dHudAngle');
+        if (angleEl) {
+          if (simState.step >= 2) {
+            angleEl.textContent = '보정 완료 0.0° / 0.0°';
+            angleEl.style.color = '#6EE7B7';
+          } else {
+            angleEl.textContent = `왜곡 ${simState.rollDeg}° / ${simState.pitchDeg}°`;
+            angleEl.style.color = '#FCD34D';
+          }
+        }
+
+        if ($('#sim3dSliderRoll')) $('#sim3dSliderRoll').value = simState.rollDeg;
+        if ($('#sim3dSliderPitch')) $('#sim3dSliderPitch').value = simState.pitchDeg;
+        if ($('#sim3dRollVal')) $('#sim3dRollVal').textContent = `${simState.rollDeg}°`;
+        if ($('#sim3dPitchVal')) $('#sim3dPitchVal').textContent = `${simState.pitchDeg}°`;
+
+        const survEl = $('#sim3dSurvival');
+        if (survEl) {
+          survEl.textContent = `유효 단서 ${c.survival}%`;
+          survEl.style.color = c.survival >= 70 ? '#6EE7B7' : c.survival >= 40 ? '#FCD34D' : '#FDA4AF';
+        }
+
+        const zWrap = $('#sim3dZoneBadges');
+        if (zWrap) {
+          zWrap.innerHTML = c.zones.map((z) => {
+            const st = simState.step < 3
+              ? 'background:rgba(30,41,59,0.85);color:#94A3B8;border:1px solid rgba(71,85,105,0.8);'
+              : z.ok === 'ok'
+                ? 'background:rgba(16,185,129,0.2);color:#6EE7B7;border:1px solid rgba(52,211,153,0.5);'
+                : z.ok === 'warn'
+                  ? 'background:rgba(245,158,11,0.2);color:#FCD34D;border:1px solid rgba(251,191,36,0.5);'
+                  : 'background:rgba(244,63,94,0.2);color:#FDA4AF;border:1px solid rgba(251,113,133,0.5);';
+            return `<div class="rounded-[6px] p-1.5" style="${st}"><div class="text-[10px] font-bold">${z.label}</div><div class="text-[10px] mt-0.5">${simState.step < 3 ? '대기' : z.text}</div></div>`;
+          }).join('');
+        }
+
+        let candCount = simState.step === 3 ? Math.max(c.finalCount, 12) : simState.step === 4 ? c.finalCount : 48;
+        const candEl = $('#sim3dCandMetric');
+        if (candEl) {
+          candEl.textContent = simState.step === 4 && simState.caseId === 'C' ? `${candCount}개 (보류)` : `${candCount}개`;
+          candEl.style.color = simState.step === 4 && simState.caseId === 'C' ? '#FBBF24' : '#38BDF8';
+        }
+        if ($('#sim3dCandSub')) {
+          $('#sim3dCandSub').textContent = simState.step === 4
+            ? `48개 → ${candCount}개 (${Math.round((1 - candCount / 48) * 100)}% 축소)`
+            : '전체 48개 조합 기준';
+        }
+        if ($('#sim3dVerifyNote')) $('#sim3dVerifyNote').textContent = c.note;
+
+        if ($('#sim3dBtnPrev')) $('#sim3dBtnPrev').disabled = simState.step <= 1;
+        if ($('#sim3dBtnNext')) $('#sim3dBtnNext').disabled = simState.step >= 4;
+
+        if (!initialized) return;
+
+        occlusionTopGroup.visible = c.occludeTop;
+        shadowVeil.visible = c.shadowBlur;
+        keepoutGroup.visible = simState.keepoutOn;
+        frustumLines.visible = simState.frustumOn && simState.step <= 2;
+        spyCamGroup.visible = simState.frustumOn || simState.step <= 2;
+        scanPlane.visible = simState.step === 2;
+        decoderGroup.visible = simState.step >= 3;
+        dataParticles.visible = simState.step >= 3;
+        matrixGroup.visible = simState.step === 4;
+
+        c.zones.forEach((z) => {
+          const mesh = dotMeshesByZone[z.id];
+          if (!mesh) return;
+          if (simState.step >= 3 && z.ok === 'fail') {
+            mesh.material.color.setHex(0xf17875);
+            mesh.material.opacity = simState.xrayOn ? 0.55 : 0.18;
+          } else if (simState.step >= 3 && z.ok === 'warn') {
+            mesh.material.color.setHex(0xf5a623);
+            mesh.material.opacity = simState.xrayOn ? 0.78 : 0.25;
+          } else {
+            mesh.material.color.setHex(simState.step >= 3 ? 0x4cc38a : 0x29b6f6);
+            mesh.material.opacity = simState.xrayOn ? 0.95 : 0.22;
+          }
+        });
+
+        const highlightIndices = simState.caseId === 'A'
+          ? [14, 15]
+          : simState.caseId === 'B'
+            ? [14, 15, 20, 21]
+            : Array.from({ length: 18 }, (_, k) => k + 6);
+
+        matrixCubes.forEach((cube, idx) => {
+          const keep = highlightIndices.includes(idx);
+          if (keep) {
+            cube.material.color.setHex(simState.caseId === 'C' ? 0xf5a623 : 0x29b6f6);
+            cube.material.emissive.setHex(simState.caseId === 'C' ? 0xc26900 : 0x256ef4);
+            cube.material.emissiveIntensity = 0.85;
+            cube.material.opacity = 1.0;
+            cube.userData.targetZ = 0.35;
+          } else {
+            cube.material.color.setHex(0x1e293b);
+            cube.material.emissive.setHex(0x000000);
+            cube.material.emissiveIntensity = 0.0;
+            cube.material.opacity = 0.24;
+            cube.userData.targetZ = -0.25;
+          }
+        });
+
+        if (simState.camPreset === 'free' || simState.camPreset === 'front') {
+          applyCamPreset(simState.camPreset);
+        }
+      }
+
+      const tmpCornerWorld = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      const tmpOrigin = new THREE.Vector3();
+
+      function animateSim3D() {
+        if (!isActive || !initialized) return;
+        rafId = requestAnimationFrame(animateSim3D);
+
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        const targetRoll = simState.step === 1 ? THREE.MathUtils.degToRad(-simState.rollDeg) : 0;
+        const targetPitch = simState.step === 1 ? THREE.MathUtils.degToRad(-simState.pitchDeg) : 0;
+        const targetYaw = simState.step === 1 ? THREE.MathUtils.degToRad(simState.pitchDeg * 0.45) : 0;
+        const targetX = simState.step === 4 ? -0.45 : 0;
+
+        sheetRoot.rotation.z += (targetRoll - sheetRoot.rotation.z) * Math.min(1, dt * 6);
+        sheetRoot.rotation.x += (targetPitch - sheetRoot.rotation.x) * Math.min(1, dt * 6);
+        sheetRoot.rotation.y += (targetYaw - sheetRoot.rotation.y) * Math.min(1, dt * 6);
+        sheetRoot.position.x += (targetX - sheetRoot.position.x) * Math.min(1, dt * 5);
+
+        if (simState.step === 2) {
+          scanPlane.position.y = Math.sin(elapsed * 2.6) * (PAPER_H * 0.46);
+          anchorMat.color.setHex(Math.sin(elapsed * 8) > 0 ? 0x29b6f6 : 0x4cc38a);
+        } else {
+          anchorMat.color.setHex(simState.step === 1 ? 0xf17875 : 0x29b6f6);
+        }
+
+        if (frustumLines.visible) {
+          sheetRoot.updateMatrixWorld();
+          const camPos = spyCamGroup.position;
+          for (let i = 0; i < 4; i++) {
+            tmpCornerWorld[i].copy(anchorCornerWorldLocals[i]).applyMatrix4(sheetRoot.matrixWorld);
+          }
+          const arr = frustumLines.geometry.attributes.position.array;
+          let ptr = 0;
+          for (let i = 0; i < 4; i++) {
+            arr[ptr++] = camPos.x; arr[ptr++] = camPos.y; arr[ptr++] = camPos.z;
+            arr[ptr++] = tmpCornerWorld[i].x; arr[ptr++] = tmpCornerWorld[i].y; arr[ptr++] = tmpCornerWorld[i].z;
+          }
+          [[0, 1], [1, 3], [3, 2], [2, 0]].forEach(([a, b]) => {
+            arr[ptr++] = tmpCornerWorld[a].x; arr[ptr++] = tmpCornerWorld[a].y; arr[ptr++] = tmpCornerWorld[a].z;
+            arr[ptr++] = tmpCornerWorld[b].x; arr[ptr++] = tmpCornerWorld[b].y; arr[ptr++] = tmpCornerWorld[b].z;
+          });
+          frustumLines.geometry.attributes.position.needsUpdate = true;
+          frustumMat.color.setHex(simState.step === 1 ? 0xf17875 : 0x29b6f6);
+        }
+
+        if (decoderGroup.visible) {
+          decoderGroup.position.x = sheetRoot.position.x + (simState.step === 4 ? 1.45 : 0);
+          decoderGroup.position.z = simState.step === 4 ? 0.6 : 1.35;
+          decoderRing1.rotation.z = elapsed * 0.9;
+          decoderRing2.rotation.z = -elapsed * 1.4;
+          decoderRing2.rotation.x = Math.sin(elapsed * 1.2) * 0.35;
+
+          const c = SIM_CASES[simState.caseId];
+          const posArr = dataParticles.geometry.attributes.position.array;
+          sheetRoot.updateMatrixWorld();
+
+          for (let i = 0; i < PARTICLE_COUNT; i++) {
+            const pm = particleMeta[i];
+            const zKey = zoneKeys[pm.zoneIdx];
+            const zoneState = c.zones[pm.zoneIdx];
+            const origins = dotOriginsByZone[zKey];
+            pm.t = (pm.t + dt * pm.speed) % 1;
+
+            if (zoneState.ok === 'fail') {
+              posArr[i * 3] = 0; posArr[i * 3 + 1] = -999; posArr[i * 3 + 2] = 0;
+              continue;
+            }
+            const srcLocal = origins[(i * 7) % origins.length];
+            tmpOrigin.copy(srcLocal).applyMatrix4(sheetRoot.matrixWorld);
+            const targetPos = simState.step === 4 ? matrixGroup.position : decoderGroup.position;
+            const u = pm.t;
+            posArr[i * 3] = THREE.MathUtils.lerp(tmpOrigin.x, targetPos.x, u);
+            posArr[i * 3 + 1] = THREE.MathUtils.lerp(tmpOrigin.y, targetPos.y, u);
+            posArr[i * 3 + 2] = THREE.MathUtils.lerp(tmpOrigin.z, targetPos.z, u) + Math.sin(u * Math.PI) * 0.65;
+          }
+          dataParticles.geometry.attributes.position.needsUpdate = true;
+        }
+
+        if (matrixGroup.visible) {
+          matrixCubes.forEach((cube) => {
+            const tz = cube.userData.targetZ || 0;
+            cube.position.z += (tz - cube.position.z) * Math.min(1, dt * 5);
+            if (tz > 0) {
+              cube.rotation.y = elapsed * 0.8;
+              cube.rotation.x = Math.sin(elapsed * 1.3) * 0.25;
+            }
+          });
+        }
+
+        orbit.theta += (orbit.targetTheta - orbit.theta) * Math.min(1, dt * 7);
+        orbit.phi += (orbit.targetPhi - orbit.phi) * Math.min(1, dt * 7);
+        orbit.radius += (orbit.targetRadius - orbit.radius) * Math.min(1, dt * 7);
+        orbit.lookAt.lerp(orbit.targetLookAt, Math.min(1, dt * 7));
+
+        camera.position.x = orbit.lookAt.x + orbit.radius * Math.sin(orbit.phi) * Math.sin(orbit.theta);
+        camera.position.y = orbit.lookAt.y + orbit.radius * Math.cos(orbit.phi);
+        camera.position.z = orbit.lookAt.z + orbit.radius * Math.sin(orbit.phi) * Math.cos(orbit.theta);
+        camera.lookAt(orbit.lookAt);
+
+        renderer.render(scene, camera);
+      }
+
+      function resizeSim3D() {
+        if (!initialized || !wrap) return;
+        const w = wrap.clientWidth;
+        const h = wrap.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+
+      function stopSimAuto() {
+        if (simState.autoTimer) {
+          clearInterval(simState.autoTimer);
+          simState.autoTimer = null;
+        }
+        if ($('#sim3dAutoIcon')) $('#sim3dAutoIcon').textContent = '▶';
+        if ($('#sim3dAutoText')) $('#sim3dAutoText').textContent = '자동 시뮬레이션';
+      }
+
+      // 컨트롤 이벤트 바인딩
+      $$('.sim3d-case-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          simState.caseId = btn.dataset.sim3dCase;
+          simState.rollDeg = SIM_CASES[simState.caseId].defaultRoll;
+          simState.pitchDeg = SIM_CASES[simState.caseId].defaultPitch;
+          stopSimAuto();
+          updateSimUI();
+        });
+      });
+
+      $$('.sim3d-step-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          simState.step = Number(btn.dataset.sim3dStep);
+          stopSimAuto();
+          updateSimUI();
+        });
+      });
+
+      $$('.sim3d-cam-btn').forEach((btn) => {
+        btn.addEventListener('click', () => applyCamPreset(btn.dataset.sim3dCam));
+      });
+
+      if ($('#sim3dBtnPrev')) $('#sim3dBtnPrev').addEventListener('click', () => { if (simState.step > 1) { simState.step--; stopSimAuto(); updateSimUI(); } });
+      if ($('#sim3dBtnNext')) $('#sim3dBtnNext').addEventListener('click', () => { if (simState.step < 4) { simState.step++; stopSimAuto(); updateSimUI(); } });
+      if ($('#sim3dBtnAuto')) {
+        $('#sim3dBtnAuto').addEventListener('click', () => {
+          if (simState.autoTimer) { stopSimAuto(); return; }
+          simState.step = 1;
+          updateSimUI();
+          if ($('#sim3dAutoIcon')) $('#sim3dAutoIcon').textContent = '■';
+          if ($('#sim3dAutoText')) $('#sim3dAutoText').textContent = '재생 중지';
+          simState.autoTimer = setInterval(() => {
+            if (simState.step < 4) { simState.step++; updateSimUI(); } else { stopSimAuto(); }
+          }, 2300);
+        });
+      }
+
+      if ($('#sim3dSliderRoll')) $('#sim3dSliderRoll').addEventListener('input', (e) => { simState.rollDeg = Number(e.target.value); updateSimUI(); });
+      if ($('#sim3dSliderPitch')) $('#sim3dSliderPitch').addEventListener('input', (e) => { simState.pitchDeg = Number(e.target.value); updateSimUI(); });
+
+      if ($('#sim3dToggleXray')) $('#sim3dToggleXray').addEventListener('click', (e) => {
+        simState.xrayOn = !simState.xrayOn;
+        e.currentTarget.classList.toggle('sim3d-active', simState.xrayOn);
+        e.currentTarget.setAttribute('aria-pressed', String(simState.xrayOn));
+        updateSimUI();
+      });
+      if ($('#sim3dToggleKeepout')) $('#sim3dToggleKeepout').addEventListener('click', (e) => {
+        simState.keepoutOn = !simState.keepoutOn;
+        e.currentTarget.classList.toggle('sim3d-active', simState.keepoutOn);
+        e.currentTarget.setAttribute('aria-pressed', String(simState.keepoutOn));
+        updateSimUI();
+      });
+      if ($('#sim3dToggleFrustum')) $('#sim3dToggleFrustum').addEventListener('click', (e) => {
+        simState.frustumOn = !simState.frustumOn;
+        e.currentTarget.classList.toggle('sim3d-active', simState.frustumOn);
+        e.currentTarget.setAttribute('aria-pressed', String(simState.frustumOn));
+        updateSimUI();
+      });
+
+      window.addEventListener('resize', () => { if (isActive) resizeSim3D(); });
+
+      // 포털 탭 전환 연동 훅
+      window.__dealtSim3DActivate = function () {
+        if (!initialized) initSim3D();
+        isActive = true;
+        resizeSim3D();
+        if (clock) clock.getDelta();
+        if (rafId) cancelAnimationFrame(rafId);
+        animateSim3D();
+      };
+      window.__dealtSim3DDeactivate = function () {
+        isActive = false;
+        stopSimAuto();
+        if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+      };
+    })();
+  </script>
+
+</body></html>
